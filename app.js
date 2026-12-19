@@ -87,7 +87,7 @@ const Store = (() => {
   const leer = () => { if (memoria) return memoria; try { memoria = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { memoria = []; } return memoria; };
   const guardar = () => { try { localStorage.setItem(KEY, JSON.stringify(memoria)); } catch { } };
   const revisar = () => { if (modo === 'error') throw new Error('No se pudo cargar la conexión con la base de datos. Revisa tu internet.'); };
-  const publico = o => ({ folio: o.folio, equipo: o.equipo, estado: o.estado, nota_cliente: o.nota_cliente, costo: o.costo, anticipo: o.anticipo, creado: o.creado, actualizado: o.actualizado, historial: o.historial, nombre: (o.cliente || '').trim().split(/\s+/)[0], garantia_dias: o.garantia_dias, entregado_en: o.entregado_en, token: o.token });
+  const publico = o => ({ folio: o.folio, equipo: o.equipo, estado: o.estado, nota_cliente: o.nota_cliente, costo: o.costo, anticipo: o.anticipo, creado: o.creado, actualizado: o.actualizado, historial: o.historial, nombre: (o.cliente || '').trim().split(/\s+/)[0], garantia_dias: o.garantia_dias, entregado_en: o.entregado_en, token: o.token, presupuesto_monto: o.presupuesto_monto, presupuesto_nota: o.presupuesto_nota, presupuesto_estado: o.presupuesto_estado, presupuesto_enviado: o.presupuesto_enviado, presupuesto_respuesta: o.presupuesto_respuesta });
 
   return {
     modo,
@@ -234,13 +234,24 @@ const Store = (() => {
       revisar();
       folio = String(folio || '').trim().toUpperCase();
       if (sb) {
-        const { data, error } = await sb.rpc('consultar_orden_v3', { p_folio: folio, p_tel: tel || '', p_token: token || '' });
+        const { data, error } = await sb.rpc('consultar_orden_v4', { p_folio: folio, p_tel: tel || '', p_token: token || '' });
         if (error) throw error; return (data && data[0]) || null;
       }
       const o = leer().find(x => x.folio === folio); if (!o) return null;
       const t = soloDigitos(tel);
       const ok = (token && o.token === token) || (t.length >= 4 && soloDigitos(o.telefono).slice(-4) === t.slice(-4));
       return ok ? publico(o) : null;
+    },
+
+    // El cliente acepta o rechaza el presupuesto
+    async responderPresupuesto(folio, token, acepta) {
+      revisar();
+      if (sb) { const { data, error } = await sb.rpc('responder_presupuesto', { p_folio: folio, p_token: token, p_acepta: !!acepta }); if (error) throw error; return data; }
+      const o = leer().find(x => x.folio === folio && x.token === token); if (!o) return 'no_encontrado';
+      if (o.presupuesto_estado !== 'pendiente') return o.presupuesto_estado || 'sin_presupuesto';
+      o.presupuesto_estado = acepta ? 'aceptado' : 'rechazado'; o.presupuesto_respuesta = new Date().toISOString();
+      if (acepta) o.costo = o.presupuesto_monto;
+      guardar(); return o.presupuesto_estado;
     },
   };
 })();
@@ -341,3 +352,12 @@ async function cargarTema() {
   } catch { }
   return TEMA.actual;
 }
+
+// Días desde que el equipo quedó listo (para detectar equipos olvidados)
+function diasListo(o) {
+  if (o.estado !== 'listo') return 0;
+  const h = (o.historial || []).filter(x => x.estado === 'listo').pop();
+  const f = h ? h.fecha : o.actualizado;
+  return Math.floor((Date.now() - new Date(f).getTime()) / 864e5);
+}
+const DIAS_OLVIDADO = 15;
