@@ -161,6 +161,13 @@ const Store = (() => {
 
     // ---------- archivos públicos (portada e íconos) ----------
     urlPublica(nombre) { return CONFIG.SUPABASE_URL ? `${CONFIG.SUPABASE_URL}/storage/v1/object/public/publico/${nombre}` : ''; },
+    async guardarTema(t) {
+      const limpio = { acento: t.acento, fuente: t.fuente, radio: t.radio, bloques: t.bloques, barras: t.barras, modo: t.modo };
+      if (!sb) { try { localStorage.setItem('tema_v1', JSON.stringify(limpio)); } catch { } return; }
+      revisar();
+      const { error } = await sb.storage.from('publico').upload('tema.json', new Blob([JSON.stringify(limpio)], { type: 'application/json' }), { contentType: 'application/json', upsert: true, cacheControl: '60' });
+      if (error) throw error;
+    },
     async borrarPublico(nombre) {
       revisar(); if (!sb) return;
       const { error } = await sb.storage.from('publico').remove([nombre]); if (error) throw error;
@@ -271,4 +278,66 @@ async function cargarLogo(forzar) {
   const src = u + '?v=' + (forzar ? Date.now() : Math.floor(Date.now() / 12e4));
   const ok = await new Promise(r => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => r(true); i.onerror = () => r(false); i.src = src; });
   LOGO.url = ok ? src : null; pintarLogo(); return LOGO.url;
+}
+
+// ===== Tema personalizable (color, tipografía, esquinas, bloques, barras, modo) =====
+const TEMA_DEFECTO = { acento: '#e4651a', fuente: 'sistema', radio: 14, bloques: 'planos', barras: 'cristal', modo: 'auto' };
+const FUENTES = {
+  sistema: { n: 'Sistema', css: '-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif' },
+  inter: { n: 'Inter', g: 'Inter' }, dmsans: { n: 'DM Sans', g: 'DM Sans' }, manrope: { n: 'Manrope', g: 'Manrope' },
+  poppins: { n: 'Poppins', g: 'Poppins' }, montserrat: { n: 'Montserrat', g: 'Montserrat' }, nunito: { n: 'Nunito', g: 'Nunito' },
+  outfit: { n: 'Outfit', g: 'Outfit' }, space: { n: 'Space Grotesk', g: 'Space Grotesk' },
+};
+const COLORES = [['Naranja', '#e4651a'], ['Rojo', '#d92d20'], ['Rosa', '#d6336c'], ['Morado', '#7048e8'], ['Azul', '#1c7ed6'], ['Turquesa', '#0c8599'], ['Verde', '#2b8a3e']];
+function _hex(h) { h = String(h || '').replace('#', ''); if (h.length === 3) h = h.split('').map(x => x + x).join(''); const n = parseInt(h, 16); return isNaN(n) ? [228, 101, 26] : [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function _aHex(r) { return '#' + r.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join(''); }
+function _lum(r) { const f = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r[0]) + 0.7152 * f(r[1]) + 0.0722 * f(r[2]); }
+function _contraste(a, b) { const x = _lum(a), y = _lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+function _mezcla(a, b, t) { return a.map((v, i) => v + (b[i] - v) * t); }
+// Ajusta el color hasta que se lea bien sobre el fondo indicado (WCAG AA 4.5:1)
+function _legible(color, fondo, haciaNegro) {
+  const c = _hex(color), f = _hex(fondo), dest = haciaNegro ? [0, 0, 0] : [255, 255, 255];
+  for (let t = 0; t <= 1; t += 0.02) { const m = _mezcla(c, dest, t); if (_contraste(m, f) >= 4.5) return _aHex(m); }
+  return _aHex(dest);
+}
+function colorTema(acento) {
+  return {
+    acento, acentoD: _aHex(_mezcla(_hex(acento), [255, 255, 255], 0.12)),
+    btn: _legible(acento, '#ffffff', true),           // botón con texto blanco
+    txtL: _legible(acento, '#f2f2f7', true),          // texto sobre fondo claro
+    txtD: _legible(acento, '#1c1c1e', false),         // texto sobre fondo oscuro
+  };
+}
+function aplicarTema(t) {
+  t = { ...TEMA_DEFECTO, ...(t || {}) };
+  const r = document.documentElement, k = colorTema(t.acento);
+  r.style.setProperty('--acento', k.acento); r.style.setProperty('--acento-d', k.acentoD);
+  r.style.setProperty('--acento-btn', k.btn); r.style.setProperty('--acento-txt-l', k.txtL); r.style.setProperty('--acento-txt-d', k.txtD);
+  r.style.setProperty('--radio', Math.max(0, Math.min(28, Number(t.radio) || 0)) + 'px');
+  const f = FUENTES[t.fuente] || FUENTES.sistema;
+  if (f.g) {
+    const id = 'fuente-' + t.fuente;
+    if (!document.getElementById(id)) { const l = document.createElement('link'); l.id = id; l.rel = 'stylesheet'; l.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(f.g)}:wght@400;500;600;700;800&display=swap`; document.head.append(l); }
+    r.style.setProperty('--fuente', `"${f.g}", ${FUENTES.sistema.css}`);
+  } else r.style.removeProperty('--fuente');
+  r.dataset.bloques = ['planos', 'sombra', 'borde'].includes(t.bloques) ? t.bloques : 'planos';
+  r.dataset.barras = ['cristal', 'sutil', 'solido'].includes(t.barras) ? t.barras : 'cristal';
+  if (t.modo === 'claro' || t.modo === 'oscuro') r.dataset.tema = t.modo; else delete r.dataset.tema;
+  let m = document.querySelector('meta[name="theme-color"]:not([media])');
+  if (!m) { m = document.createElement('meta'); m.name = 'theme-color'; document.head.append(m); }
+  const oscuro = t.modo === 'oscuro' || (t.modo !== 'claro' && matchMedia('(prefers-color-scheme: dark)').matches);
+  m.content = oscuro ? '#000000' : '#f2f2f7';
+  return t;
+}
+const TEMA = { actual: { ...TEMA_DEFECTO } };
+// Primero el guardado en este navegador (sin parpadeo), luego el del taller
+try { const g = JSON.parse(localStorage.getItem('tema_v1') || 'null'); if (g) TEMA.actual = aplicarTema(g); } catch { }
+async function cargarTema() {
+  const u = Store.urlPublica('tema.json');
+  if (!u) return TEMA.actual;
+  try {
+    const r = await fetch(u + '?v=' + Math.floor(Date.now() / 6e4), { cache: 'no-store' });
+    if (r.ok) { TEMA.actual = aplicarTema(await r.json()); try { localStorage.setItem('tema_v1', JSON.stringify(TEMA.actual)); } catch { } }
+  } catch { }
+  return TEMA.actual;
 }
