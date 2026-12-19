@@ -8,8 +8,6 @@
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>Panel del taller</title>
 <meta name="claude:search" content="Panel para un taller de reparación de celulares. Registra equipos, genera un folio y ticket con código QR, cambia el estado de la reparación y avisa al cliente por WhatsApp.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="admin.css">
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -22,7 +20,7 @@
 <!-- ===== Login ===== -->
 <main id="vista-login" class="login" hidden>
   <form id="form-login" class="caja">
-    <div class="app-icono"><span class="j">JSR</span><span class="f">FIX</span></div>
+    <div class="app-icono" data-logo><span class="ini"></span></div>
     <h1 class="negocio"></h1>
     <p>Panel del taller</p>
     <div class="form-grupo">
@@ -46,7 +44,7 @@
 
   <main class="contenido">
    <section id="tab-ordenes">
-    <div class="wordmark" style="font-size:20px;margin-top:6px"><span class="j">JSR</span> <span class="f">FIX</span></div>
+    <div class="logo-cab" data-logo></div>
     <h1 class="titulo-grande negocio" style="margin-top:6px"></h1>
     <p class="subtitulo" id="saludo"></p>
 
@@ -118,6 +116,7 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let ordenes = [], filtro = 'taller', texto = '', abierta = null, tab = 'ordenes';
 
 document.querySelectorAll('.negocio').forEach(el => el.textContent = CONFIG.NOMBRE_NEGOCIO);
+cargarLogo();
 if (Store.modo === 'demo') { $('banner').hidden = false; }
 
 // ---------- utilidades ----------
@@ -456,9 +455,8 @@ function ticket(o) {
     izquierda: 'Cerrar',
     html: `
       <div class="ticket" id="ticket">
-        <div class="wordmark"><span class="j">JSR</span> <span class="f">FIX</span></div>
-        <div class="lema">REPARACIÓN PROFESIONAL</div>
-        <div class="peq"><b>${esc(CONFIG.NOMBRE_NEGOCIO)}</b></div>
+        <div class="logo-ticket" data-logo></div>
+        <h2>${esc(CONFIG.NOMBRE_NEGOCIO)}</h2>
         ${CONFIG.DIRECCION ? `<div class="peq">${esc(CONFIG.DIRECCION)}</div>` : ''}
         ${CONFIG.WHATSAPP_NEGOCIO ? `<div class="peq">Tel. ${esc(CONFIG.WHATSAPP_NEGOCIO.replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3'))}</div>` : ''}
         <div class="peq" style="margin-top:10px">FOLIO</div>
@@ -482,6 +480,7 @@ function ticket(o) {
       </div>
       <button class="btn sec press" id="t-detalle">Ver la orden</button>`,
   });
+  pintarLogo($('ticket'));
   $('t-wa').href = linkWhats(o);
   $('t-imprimir').onclick = () => { try { window.print(); } catch {} };
   $('t-copiar').onclick = async () => { try { await navigator.clipboard.writeText(url); aviso('Link copiado'); vibrar(10); } catch { aviso(url); } };
@@ -796,17 +795,23 @@ function pintarReporte() {
 }
 
 
-// ---------- ajustes: portada e íconos de la app ----------
+// ---------- ajustes: logo, portada e íconos de la app ----------
 async function dibujarIcono(tam, recortar = true) {
-  try { await document.fonts.load('800 100px Montserrat'); } catch {}
   const c = document.createElement('canvas'); c.width = c.height = tam; const x = c.getContext('2d');
-  x.fillStyle = '#232323';
+  let img = null;
+  if (LOGO.url) img = await new Promise(ok => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = LOGO.url; });
+  x.fillStyle = img ? '#ffffff' : '#e4651a';
   if (recortar) { const r = tam * 0.22; x.beginPath(); x.moveTo(r, 0); x.arcTo(tam, 0, tam, tam, r); x.arcTo(tam, tam, 0, tam, r); x.arcTo(0, tam, 0, 0, r); x.arcTo(0, 0, tam, 0, r); x.fill(); }
   else x.fillRect(0, 0, tam, tam);
-  const f = tam * (recortar ? 0.33 : 0.26);
-  x.font = `800 ${f}px Montserrat, "Arial Black", Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-  x.fillStyle = '#e4651a'; x.fillText('JSR', tam / 2, tam / 2 - f * 0.08);
-  x.fillStyle = '#ffffff'; x.fillText('FIX', tam / 2, tam / 2 + f * 0.86);
+  if (img) {
+    const m = tam * (recortar ? 0.12 : 0.2), w = tam - m * 2, s = Math.min(w / img.naturalWidth, w / img.naturalHeight);
+    const iw = img.naturalWidth * s, ih = img.naturalHeight * s;
+    x.drawImage(img, (tam - iw) / 2, (tam - ih) / 2, iw, ih);
+  } else {
+    const f = tam * (recortar ? 0.42 : 0.34);
+    x.font = `800 ${f}px -apple-system, "Segoe UI", Roboto, Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = '#ffffff'; x.fillText(inicialesNegocio(), tam / 2, tam / 2 + f * 0.04);
+  }
   return new Promise(ok => c.toBlob(ok, 'image/png'));
 }
 async function generarIconos() {
@@ -817,12 +822,31 @@ async function revisarIconos() {
   if (Store.modo !== 'supabase') return;
   try { const r = await fetch(Store.urlPublica('icon-192.png'), { method: 'HEAD', cache: 'no-store' }); if (!r.ok) await generarIconos(); } catch { }
 }
+async function logoPNG(file, max = 600) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = url; });
+    const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise(ok => c.toBlob(ok, 'image/png'));
+  } finally { URL.revokeObjectURL(url); }
+}
 function ajustes() {
   const url = Store.urlPublica('portada.jpg');
   hoja.abrir({
     titulo: 'Ajustes',
     html: `
-      <h3 class="seccion-tit" style="margin-top:6px">Foto de portada</h3>
+      <h3 class="seccion-tit" style="margin-top:6px">Logo del negocio</h3>
+      <div class="form-grupo" style="padding:12px">
+        <div style="height:120px;border-radius:12px;background:#fff;display:grid;place-items:center;padding:14px;box-shadow:inset 0 0 0 1px var(--sep)">
+          ${LOGO.url ? `<img src="${esc(LOGO.url)}" alt="Logo actual" style="max-width:100%;max-height:100%;object-fit:contain">` : `<span style="color:#8e8e93;text-align:center">Sin logo todavía<br><small>Mientras, se usan las iniciales “${esc(inicialesNegocio())}”</small></span>`}
+        </div>
+        <label class="btn sec press" style="margin-top:12px;position:relative">🖼️ ${LOGO.url ? 'Cambiar logo' : 'Subir logo'}<input type="file" accept="image/png,image/jpeg,image/webp" id="aj-logo" style="position:absolute;inset:0;opacity:0"></label>
+        ${LOGO.url ? '<button class="btn rojo press" id="aj-quitar-logo" style="margin-top:8px">Quitar logo</button>' : ''}
+      </div>
+      <p class="ayuda">Aparece en el panel, en los tickets, en la página de tus clientes y en el ícono de su app. De preferencia PNG con fondo transparente.</p>
+      <h3 class="seccion-tit">Foto de portada</h3>
       <div class="form-grupo" style="padding:12px">
         <div style="aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:#232323;display:grid;place-items:center">
           ${url ? `<img id="aj-img" src="${esc(url)}?v=${Date.now()}" alt="Portada actual" style="width:100%;height:100%;object-fit:cover" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'Sin foto todavía',style:'color:#aaa'}))">` : '<span style="color:#aaa">Disponible al conectar Supabase</span>'}
@@ -841,6 +865,22 @@ function ajustes() {
     $('aj-error').textContent = '';
     try { aviso('Subiendo foto…'); const blob = await comprimirFoto(f, 1400, 0.78); const u = await Store.subirPublico(blob, 'portada.jpg'); ajustes(); aviso(u ? 'Portada actualizada' : 'Disponible al conectar Supabase'); vibrar(10); }
     catch (e) { $('aj-error').textContent = 'No se pudo subir: ' + (e.message || e); }
+  };
+  $('aj-logo').onchange = async ev => {
+    const f = ev.target.files[0]; if (!f) return;
+    $('aj-error').textContent = '';
+    if (Store.modo !== 'supabase') { $('aj-error').textContent = 'Disponible cuando el panel está conectado a la base de datos.'; return; }
+    try {
+      aviso('Subiendo logo…');
+      await Store.subirPublico(await logoPNG(f), 'logo.png');
+      await cargarLogo(true); await generarIconos();
+      ajustes(); aviso('Logo actualizado en todos lados'); vibrar([15, 60, 15]);
+    } catch (e) { $('aj-error').textContent = 'No se pudo subir el logo: ' + (e.message || e); }
+  };
+  if ($('aj-quitar-logo')) $('aj-quitar-logo').onclick = async () => {
+    const b = $('aj-quitar-logo'); if (!b.dataset.seguro) { b.dataset.seguro = 1; b.textContent = '¿Seguro? Toca otra vez'; return; }
+    try { await Store.borrarPublico('logo.png'); LOGO.url = null; await generarIconos(); location.reload(); }
+    catch (e) { $('aj-error').textContent = 'No se pudo quitar: ' + (e.message || e); }
   };
   $('aj-iconos').onclick = async () => { try { await generarIconos(); aviso('Ícono actualizado'); } catch (e) { $('aj-error').textContent = 'No se pudo generar el ícono: ' + (e.message || e); } };
   if ($('aj-salir')) $('aj-salir').onclick = async () => { await Store.salir(); location.reload(); };
