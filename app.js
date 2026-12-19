@@ -51,7 +51,7 @@ const Store = (() => {
   const leer = () => { if (memoria) return memoria; try { memoria = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { memoria = []; } return memoria; };
   const guardar = () => { try { localStorage.setItem(KEY, JSON.stringify(memoria)); } catch { } };
   const revisar = () => { if (modo === 'error') throw new Error('No se pudo cargar la conexión con la base de datos. Revisa tu internet.'); };
-  const publico = o => ({ folio: o.folio, equipo: o.equipo, estado: o.estado, nota_cliente: o.nota_cliente, costo: o.costo, anticipo: o.anticipo, creado: o.creado, actualizado: o.actualizado, historial: o.historial, nombre: (o.cliente || '').trim().split(/\s+/)[0] });
+  const publico = o => ({ folio: o.folio, equipo: o.equipo, estado: o.estado, nota_cliente: o.nota_cliente, costo: o.costo, anticipo: o.anticipo, creado: o.creado, actualizado: o.actualizado, historial: o.historial, nombre: (o.cliente || '').trim().split(/\s+/)[0], garantia_dias: o.garantia_dias, entregado_en: o.entregado_en, token: o.token });
 
   return {
     modo,
@@ -77,7 +77,7 @@ const Store = (() => {
           const l = leer();
           if (l.some(x => x.folio === fila.folio)) continue;
           const ahora = new Date().toISOString();
-          const n = { id: (crypto.randomUUID ? crypto.randomUUID() : nuevoToken()), ...fila, creado: ahora, actualizado: ahora, historial: [{ estado: fila.estado, fecha: ahora }] };
+          const n = { id: (crypto.randomUUID ? crypto.randomUUID() : nuevoToken()), garantia_dias: 30, fotos: [], ...fila, creado: ahora, actualizado: ahora, historial: [{ estado: fila.estado, fecha: ahora }] };
           l.push(n); guardar(); return { ...n };
         }
       }
@@ -89,7 +89,7 @@ const Store = (() => {
       if (sb) { const { data, error } = await sb.from('ordenes').update(cambios).eq('id', id).select().single(); if (error) throw error; return data; }
       const o = leer().find(x => x.id === id); if (!o) throw new Error('La orden ya no existe');
       const ahora = new Date().toISOString();
-      if (cambios.estado && cambios.estado !== o.estado) o.historial = [...(o.historial || []), { estado: cambios.estado, fecha: ahora }];
+      if (cambios.estado && cambios.estado !== o.estado) { o.historial = [...(o.historial || []), { estado: cambios.estado, fecha: ahora }]; o.entregado_en = cambios.estado === 'entregado' ? ahora : null; }
       Object.assign(o, cambios, { actualizado: ahora }); guardar(); return { ...o };
     },
 
@@ -99,12 +99,95 @@ const Store = (() => {
       memoria = leer().filter(x => x.id !== id); guardar();
     },
 
+
+    // ---------- usuario ----------
+    async usuario() {
+      if (!sb) return 'Demo';
+      const { data } = await sb.auth.getUser();
+      const e = data && data.user && data.user.email || '';
+      return e.endsWith('@reparecell.app') ? e.split('@')[0] : e.split('@')[0];
+    },
+
+
+    // ---------- avisos (notificaciones push) ----------
+    async suscribirPush(folio, token, sub) {
+      revisar();
+      const j = sub.toJSON();
+      if (!sb) return true;
+      const { data, error } = await sb.rpc('suscribir_push', { p_folio: folio, p_token: token, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+      if (error) throw error; return !!data;
+    },
+    async desuscribirPush(folio, token, endpoint) {
+      if (!sb) return true;
+      const { error } = await sb.rpc('desuscribir_push', { p_folio: folio, p_token: token, p_endpoint: endpoint });
+      if (error) throw error; return true;
+    },
+
+    // ---------- archivos públicos (portada e íconos) ----------
+    urlPublica(nombre) { return CONFIG.SUPABASE_URL ? `${CONFIG.SUPABASE_URL}/storage/v1/object/public/publico/${nombre}` : ''; },
+    async subirPublico(blob, nombre) {
+      revisar(); if (!sb) return '';
+      const { error } = await sb.storage.from('publico').upload(nombre, blob, { contentType: blob.type, upsert: true, cacheControl: '300' });
+      if (error) throw error; return this.urlPublica(nombre);
+    },
+
+    // ---------- archivos (fotos y firmas) ----------
+    async subirArchivo(blob, ruta) {
+      revisar();
+      if (sb) {
+        const { error } = await sb.storage.from('evidencias').upload(ruta, blob, { contentType: blob.type || 'image/jpeg', upsert: false });
+        if (error) throw error; return ruta;
+      }
+      const url = await new Promise((ok, mal) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = mal; r.readAsDataURL(blob); });
+      try { localStorage.setItem('archivo:' + ruta, url); } catch { throw new Error('No hay espacio en el navegador para más fotos (modo demo).'); }
+      return ruta;
+    },
+    async urlsArchivos(rutas) {
+      if (!rutas.length) return {};
+      if (sb) {
+        const { data, error } = await sb.storage.from('evidencias').createSignedUrls(rutas, 3600);
+        if (error) throw error;
+        return Object.fromEntries((data || []).map(d => [d.path, d.signedUrl]));
+      }
+      return Object.fromEntries(rutas.map(r => { try { return [r, localStorage.getItem('archivo:' + r)]; } catch { return [r, null]; } }));
+    },
+    async borrarArchivos(rutas) {
+      if (!rutas.length) return;
+      if (sb) { await sb.storage.from('evidencias').remove(rutas); return; }
+      rutas.forEach(r => { try { localStorage.removeItem('archivo:' + r); } catch { } });
+    },
+
+    // ---------- inventario de refacciones ----------
+    async refacciones() {
+      revisar();
+      if (sb) { const { data, error } = await sb.from('refacciones').select('*').order('nombre'); if (error) throw error; return data; }
+      try { return JSON.parse(localStorage.getItem('refacciones_demo_v1') || '[]'); } catch { return []; }
+    },
+    async guardarRefaccion(r) {
+      revisar();
+      if (sb) {
+        const q = r.id ? sb.from('refacciones').update(r).eq('id', r.id) : sb.from('refacciones').insert(r);
+        const { data, error } = await q.select().single(); if (error) throw error; return data;
+      }
+      let l = await this.refacciones();
+      if (r.id) l = l.map(x => x.id === r.id ? { ...x, ...r } : x);
+      else { r = { ...r, id: crypto.randomUUID ? crypto.randomUUID() : nuevoToken(), creado: new Date().toISOString() }; l.push(r); }
+      try { localStorage.setItem('refacciones_demo_v1', JSON.stringify(l)); } catch { }
+      return l.find(x => x.id === r.id);
+    },
+    async borrarRefaccion(id) {
+      revisar();
+      if (sb) { const { error } = await sb.from('refacciones').delete().eq('id', id); if (error) throw error; return; }
+      const l = (await this.refacciones()).filter(x => x.id !== id);
+      try { localStorage.setItem('refacciones_demo_v1', JSON.stringify(l)); } catch { }
+    },
+
     // Consulta pública: folio + últimos 4 del celular, o el código secreto del QR
     async consultar(folio, tel, token) {
       revisar();
       folio = String(folio || '').trim().toUpperCase();
       if (sb) {
-        const { data, error } = await sb.rpc('consultar_orden', { p_folio: folio, p_tel: tel || '', p_token: token || '' });
+        const { data, error } = await sb.rpc('consultar_orden_v3', { p_folio: folio, p_tel: tel || '', p_token: token || '' });
         if (error) throw error; return (data && data[0]) || null;
       }
       const o = leer().find(x => x.folio === folio); if (!o) return null;
@@ -114,3 +197,15 @@ const Store = (() => {
     },
   };
 })();
+
+// Reduce una foto antes de subirla (máx. 1280 px, JPEG)
+async function comprimirFoto(file, max = 1280, calidad = 0.72) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = url; });
+    const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise(ok => c.toBlob(ok, 'image/jpeg', calidad));
+  } finally { URL.revokeObjectURL(url); }
+}

@@ -203,3 +203,62 @@ input[type=number] { -moz-appearance: textfield; }
 .ticket .wordmark { font-size: 34px; }
 .ticket .wordmark .f { color: #2b2b2b; }
 .ticket .lema { display: inline-block; background: #e4651a; color: #fff; font-weight: 700; font-size: 11px; letter-spacing: .04em; border-radius: 999px; padding: 4px 12px; margin: 8px 0 2px; }
+
+/* ---- Barra de pestañas inferior ---- */
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: grid; grid-template-columns: repeat(3, 1fr);
+  padding: 6px 8px max(8px, env(safe-area-inset-bottom)); background: var(--mat); box-shadow: 0 -.5px 0 var(--sep);
+  -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); }
+.tab { border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; font-weight: 600; color: var(--gris); padding: 4px 0; min-height: 48px; }
+.tab svg { width: 26px; height: 26px; }
+.tab.activo { color: var(--marca); }
+.fab { bottom: max(84px, calc(env(safe-area-inset-bottom) + 76px)); }
+.toast { bottom: max(156px, calc(env(safe-area-inset-bottom) + 150px)); }
+.contenido { padding-bottom: 180px; }
+
+/* ---- Fotos ---- */
+.fotos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 10px 14px 14px; }
+.foto { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--fill); border: 0; padding: 0; }
+.foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.foto .quitar { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; line-height: 22px; padding: 0; }
+.foto.agregar { display: grid; place-items: center; color: var(--marca-txt); font-size: 28px; border: 1.5px dashed var(--fill2); background: none; cursor: pointer; }
+.foto.agregar input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.visor { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,.92); display: grid; place-items: center; padding: 20px; }
+.visor img { max-width: 100%; max-height: 100%; border-radius: 12px; }
+.visor button { position: absolute; top: max(16px, env(safe-area-inset-top)); right: 16px; border: 0; background: rgba(255,255,255,.18); color: #fff; width: 36px; height: 36px; border-radius: 50%; font-size: 18px; }
+
+/* ---- Firma ---- */
+.firma { position: relative; margin: 0 14px 12px; }
+.firma canvas { width: 100%; height: 150px; display: block; background: #fff; border-radius: 12px; touch-action: none; box-shadow: inset 0 0 0 1px var(--sep); }
+.firma .linea-firma { position: absolute; left: 20px; right: 20px; bottom: 34px; border-bottom: 1px dashed #c7c7cc; pointer-events: none; }
+.firma .x { position: absolute; left: 14px; bottom: 36px; color: #c7c7cc; font-size: 18px; pointer-events: none; }
+.firma .borrar-firma { position: absolute; right: 8px; top: 8px; border: 0; background: var(--fill); color: var(--marca-txt); border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 600; }
+.firma-img { background: #fff; border-radius: 10px; height: 70px; object-fit: contain; width: 100%; }
+
+/* ---- Inventario ---- */
+.stepper { display: inline-flex; align-items: center; background: var(--fill); border-radius: 9px; overflow: hidden; }
+.stepper button { border: 0; background: none; width: 36px; height: 32px; font-size: 20px; color: var(--txt); }
+.stepper span { min-width: 34px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fila.inv { grid-template-columns: minmax(0,1fr) auto; }
+.bajo { color: var(--rojo); font-weight: 600; }
+
+/* ---- Reportes ---- */
+.seg-ctrl { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--fill); border-radius: 9px; padding: 2px; margin-bottom: 16px; }
+.seg-ctrl button { border: 0; background: none; border-radius: 7px; padding: 6px 0; font-size: 13px; font-weight: 600; }
+.seg-ctrl button.activo { background: var(--bg2); box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 1px 1px rgba(0,0,0,.04); }
+.metricas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.metrica { background: var(--bg2); border-radius: var(--r); padding: 14px; }
+.metrica .num { font-size: 26px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.metrica .lbl { font-size: 13px; color: var(--txt2); font-weight: 600; margin-top: 4px; }
+.metrica.grande { grid-column: 1 / -1; }
+.metrica.grande .num { font-size: 36px; color: var(--marca); }
+.barras { background: var(--bg2); border-radius: var(--r); padding: 16px 14px 10px; display: flex; align-items: flex-end; gap: 4px; height: 170px; }
+.barras .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; min-width: 0; }
+.barras .b { width: 100%; max-width: 28px; border-radius: 5px 5px 2px 2px; background: var(--marca); min-height: 2px; transition: height .5s cubic-bezier(.2,.9,.3,1); }
+.barras .b.cero { background: var(--fill2); }
+.barras small { font-size: 10px; color: var(--txt2); white-space: nowrap; }
+.ranking .campo { min-height: 48px; }
+.ranking .barra-h { height: 6px; border-radius: 3px; background: var(--marca); margin-top: 4px; }
+.ranking .nm { flex: 1; min-width: 0; }
+.ranking .vl { font-weight: 600; font-variant-numeric: tabular-nums; }
+.garantia { display: flex; align-items: center; gap: 10px; }
+.garantia .p { width: 10px; height: 10px; border-radius: 50%; }
