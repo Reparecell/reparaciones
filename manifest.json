@@ -1,11 +1,11 @@
 {
-  "name": "JSR FIX · Mi reparación",
-  "short_name": "JSR FIX",
+  "name": "Repara Cell y Compu · Mi reparación",
+  "short_name": "Repara Cell",
   "description": "Consulta cómo va la reparación de tu equipo en Repara Cell y Compu.",
   "display": "standalone",
   "scope": "./",
   "background_color": "#f2f2f7",
-  "theme_color": "#232323",
+  "theme_color": "#e4651a",
   "lang": "es-MX",
   "icons": [
     { "src": "https://atwzxrvosajstmohjvsf.supabase.co/storage/v1/object/public/publico/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

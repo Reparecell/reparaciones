@@ -125,6 +125,10 @@ const Store = (() => {
 
     // ---------- archivos públicos (portada e íconos) ----------
     urlPublica(nombre) { return CONFIG.SUPABASE_URL ? `${CONFIG.SUPABASE_URL}/storage/v1/object/public/publico/${nombre}` : ''; },
+    async borrarPublico(nombre) {
+      revisar(); if (!sb) return;
+      const { error } = await sb.storage.from('publico').remove([nombre]); if (error) throw error;
+    },
     async subirPublico(blob, nombre) {
       revisar(); if (!sb) return '';
       const { error } = await sb.storage.from('publico').upload(nombre, blob, { contentType: blob.type, upsert: true, cacheControl: '300' });
@@ -208,4 +212,27 @@ async function comprimirFoto(file, max = 1280, calidad = 0.72) {
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     return await new Promise(ok => c.toBlob(ok, 'image/jpeg', calidad));
   } finally { URL.revokeObjectURL(url); }
+}
+
+// ===== Logo del negocio (lo sube el taller en Ajustes; si no hay, se usan sus iniciales) =====
+const LOGO = { url: null };
+function inicialesNegocio() {
+  return (CONFIG.NOMBRE_NEGOCIO || '').split(/\s+/).filter(w => w.length > 2).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '🔧';
+}
+function pintarLogo(root = document) {
+  root.querySelectorAll('.ini').forEach(e => { if (!e.textContent) e.textContent = inicialesNegocio(); });
+  if (!LOGO.url) return;
+  root.querySelectorAll('[data-logo]').forEach(el => {
+    if (el.dataset.puesto === LOGO.url) return;
+    el.dataset.puesto = LOGO.url; el.classList.add('con-logo');
+    const i = new Image(); i.src = LOGO.url; i.alt = CONFIG.NOMBRE_NEGOCIO; i.crossOrigin = 'anonymous';
+    el.replaceChildren(i);
+  });
+}
+async function cargarLogo(forzar) {
+  pintarLogo();
+  const u = Store.urlPublica('logo.png'); if (!u) return null;
+  const src = u + '?v=' + (forzar ? Date.now() : Math.floor(Date.now() / 12e4));
+  const ok = await new Promise(r => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => r(true); i.onerror = () => r(false); i.src = src; });
+  LOGO.url = ok ? src : null; pintarLogo(); return LOGO.url;
 }
