@@ -11,10 +11,47 @@ function modeloDe(o) {
   return MODELOS.filter(m => e.startsWith(nombreModelo(m).toLowerCase())).sort((a, b) => nombreModelo(b).length - nombreModelo(a).length)[0] || null;
 }
 // Selector: marcas arriba, búsqueda y cuadrícula de modelos con su imagen
+const FORMA_MARCA = { Apple: 'iphone-diag', Samsung: 'samsung-a', Motorola: 'moto-cuadro', Xiaomi: 'xiaomi', Redmi: 'xiaomi', POCO: 'xiaomi', Honor: 'isla', OPPO: 'isla', Huawei: 'isla', Realme: 'isla', Vivo: 'isla', ZTE: 'generico', Computadora: 'laptop' };
 function selectorModelos(cont, alElegir) {
-  let abierto = true, marca = 'Todas', busca = '', elegido = null;
+  let abierto = true, marca = 'Todas', busca = '', elegido = null, agregando = false;
+  const pintarNuevo = () => {
+    const mc = marca !== 'Todas' ? marca : '';
+    cont.innerHTML = `<div class="selector">
+      <p class="ayuda" style="margin:0 0 8px">Agrega el modelo al catálogo para que la próxima vez ya aparezca con su imagen.</p>
+      <div class="form-grupo" style="margin:0">
+        <div class="campo"><label for="nm-marca">Marca</label><input id="nm-marca" list="nm-marcas" value="${esc(mc)}" placeholder="Samsung" autocomplete="off"><datalist id="nm-marcas">${[...new Set(MODELOS.map(x => x.marca))].map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
+        <div class="campo"><label for="nm-modelo">Modelo</label><input id="nm-modelo" value="${esc(busca)}" placeholder="Galaxy A16" autocomplete="off"></div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 2px 4px" role="group" aria-label="Color del equipo">${['#2c2c2e', '#f2f2f7', '#3a4a6b', '#9fc3e6', '#c9e4c5', '#f2c6d0', '#d8c3a5', '#d33c2c'].map((c, i) => `<button type="button" class="press" data-col="${c}" aria-label="Color ${i + 1}" style="width:32px;height:32px;border-radius:50%;padding:0;background:${c};box-shadow:inset 0 0 0 1px rgba(0,0,0,.15);border:3px solid ${i === 0 ? 'var(--marca)' : 'transparent'};outline:2px solid var(--fondo2,#fff);outline-offset:-5px"></button>`).join('')}</div>
+      <p class="error" id="nm-error"></p>
+      <button type="button" class="btn press" id="nm-agregar">Agregar al catálogo y elegir</button>
+      <button type="button" class="btn sec press" id="nm-solo" style="margin-top:8px">Solo escribirlo esta vez</button>
+      <button type="button" class="nav-btn" id="nm-cancelar" style="margin:6px auto 0;display:block">Volver a los modelos</button>
+    </div>`;
+    let color = '#2c2c2e';
+    cont.querySelectorAll('[data-col]').forEach(b => b.onclick = () => { color = b.dataset.col; cont.querySelectorAll('[data-col]').forEach(x => x.style.borderColor = x === b ? 'var(--marca)' : 'transparent'); });
+    (mc ? cont.querySelector('#nm-modelo') : cont.querySelector('#nm-marca')).focus();
+    cont.querySelector('#nm-cancelar').onclick = () => { agregando = false; pintar(); };
+    cont.querySelector('#nm-solo').onclick = () => { const t = [cont.querySelector('#nm-marca').value.trim(), cont.querySelector('#nm-modelo').value.trim()].filter(Boolean).join(' '); agregando = false; abierto = false; elegido = null; pintar(); const e = $('n-equipo'); if (e) { e.value = t; e.dispatchEvent(new Event('input')); e.focus(); } };
+    cont.querySelector('#nm-agregar').onclick = async ev => {
+      const mca = cont.querySelector('#nm-marca').value.trim(), mod = cont.querySelector('#nm-modelo').value.trim(), err = cont.querySelector('#nm-error');
+      if (!mca || !mod) { err.textContent = 'Escribe la marca y el modelo.'; return; }
+      const marcaOk = [...new Set(MODELOS.map(x => x.marca))].find(x => x.toLowerCase() === mca.toLowerCase()) || mca;
+      const ya = MODELOS.find(x => x.marca === marcaOk && x.modelo.toLowerCase() === mod.toLowerCase());
+      if (ya) { elegido = ya; agregando = false; abierto = false; pintar(); alElegir(ya); return; }
+      const forma = FORMA_MARCA[marcaOk] || 'generico';
+      ev.target.disabled = true;
+      try {
+        const nuevo = await Store.guardarModelo({ marca: marcaOk, modelo: mod, forma, color, tipo: forma === 'laptop' ? 'laptop' : 'celular', orden: 200, imagen: null });
+        await cargarModelos();
+        elegido = MODELOS.find(x => x.id === nuevo.id) || MODELOS.find(x => x.marca === marcaOk && x.modelo === mod) || nuevo;
+        agregando = false; abierto = false; pintar(); vibrar(8); aviso('Modelo agregado al catálogo'); alElegir(elegido);
+      } catch (e) { ev.target.disabled = false; err.textContent = 'No se pudo agregar: ' + (String(e.message || e).includes('duplicate') ? 'ese modelo ya existe.' : (e.message || e)); }
+    };
+  };
   const pintar = () => {
     if (!abierto) { cont.innerHTML = ''; return; }
+    if (agregando) return pintarNuevo();
     if (!MODELOS.length) { cont.innerHTML = '<p class="ayuda" style="margin:12px 14px">Cargando modelos…</p>'; cargarModelos().then(() => MODELOS.length && pintar()); return; }
     const marcas = ['Todas', ...new Set(MODELOS.map(m => m.marca))];
     const t = busca.toLowerCase();
@@ -23,16 +60,16 @@ function selectorModelos(cont, alElegir) {
       <div class="buscar" style="margin:0 0 10px"><svg class="lupa" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input id="sel-buscar" type="search" placeholder="Buscar modelo" value="${esc(busca)}" autocomplete="off"></div>
       <div class="marcas">${marcas.map(x => `<button type="button" class="chip-marca ${x === marca ? 'activo' : ''}" data-marca="${esc(x)}">${esc(x)}</button>`).join('')}</div>
       <div class="modelos-grid">${lista.map(m => `<button type="button" class="modelo-card press ${elegido && elegido.id === m.id ? 'activo' : ''}" data-id="${esc(m.id)}"><span class="img">${imagenModelo(m, 30)}</span><span class="nm">${esc(marca === 'Todas' && m.marca !== 'Apple' && m.marca !== 'Computadora' ? nombreModelo(m) : m.modelo)}</span></button>`).join('')}
-        <button type="button" class="modelo-card otro press" data-otro="1"><span class="img">${icono('mas', 26)}</span><span class="nm">Otro modelo</span></button></div>
+        <button type="button" class="modelo-card otro press" data-otro="1"><span class="img">${icono('mas', 26)}</span><span class="nm">Agregar modelo</span></button></div>
     </div>`;
     const inp = cont.querySelector('#sel-buscar');
     inp.oninput = e => { busca = e.target.value; const pos = e.target.selectionStart; pintar(); const n = cont.querySelector('#sel-buscar'); n.focus(); n.setSelectionRange(pos, pos); };
     cont.querySelectorAll('[data-marca]').forEach(b => b.onclick = () => { marca = b.dataset.marca; pintar(); });
     cont.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { elegido = MODELOS.find(m => m.id === b.dataset.id); abierto = false; pintar(); vibrar(8); alElegir(elegido); });
-    cont.querySelector('[data-otro]').onclick = () => { elegido = null; abierto = false; pintar(); const e = $('n-equipo'); if (e) { e.value = ''; e.focus(); } };
+    cont.querySelector('[data-otro]').onclick = () => { elegido = null; agregando = true; pintar(); };
   };
   pintar();
-  return { alternar() { abierto = !abierto; pintar(); }, limpiar() { elegido = null; }, elegido: () => elegido };
+  return { alternar() { abierto = !abierto; agregando = false; pintar(); }, limpiar() { elegido = null; }, elegido: () => elegido };
 }
 
 // Ajustes → catálogo
