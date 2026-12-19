@@ -8,6 +8,8 @@
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>Panel del taller</title>
 <meta name="claude:search" content="Panel para un taller de reparación de celulares. Registra equipos, genera un folio y ticket con código QR, cambia el estado de la reparación y avisa al cliente por WhatsApp.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="admin.css">
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -20,7 +22,7 @@
 <!-- ===== Login ===== -->
 <main id="vista-login" class="login" hidden>
   <form id="form-login" class="caja">
-    <div class="logo">🔧</div>
+    <div class="app-icono"><span class="j">JSR</span><span class="f">FIX</span></div>
     <h1 class="negocio"></h1>
     <p>Panel del taller</p>
     <div class="form-grupo">
@@ -43,7 +45,8 @@
   </header>
 
   <main class="contenido">
-    <h1 class="titulo-grande negocio"></h1>
+    <div class="wordmark" style="font-size:20px;margin-top:6px"><span class="j">JSR</span> <span class="f">FIX</span></div>
+    <h1 class="titulo-grande negocio" style="margin-top:6px"></h1>
     <p class="subtitulo" id="saludo"></p>
 
     <div class="buscar">
@@ -240,7 +243,7 @@ function pintarResumen() {
   const activos = ordenes.filter(FILTROS.taller.f);
   const porCobrar = activos.reduce((s, o) => s + resta(o), 0);
   const tiles = [
-    ['taller', '🔧', 'var(--azul)', activos.length, 'En taller'],
+    ['taller', '🔧', 'var(--marca)', activos.length, 'En taller'],
     ['listo', '✓', 'var(--verde)', ordenes.filter(FILTROS.listo.f).length, 'Para recoger'],
     ['atrasados', '!', 'var(--naranja)', ordenes.filter(FILTROS.atrasados.f).length, 'Más de 7 días'],
     [null, '$', 'var(--indigo)', fmtDinero(porCobrar).replace('.00', ''), 'Por cobrar'],
@@ -399,8 +402,11 @@ function ticket(o) {
     izquierda: 'Cerrar',
     html: `
       <div class="ticket" id="ticket">
-        <h2>${esc(CONFIG.NOMBRE_NEGOCIO)}</h2>
+        <div class="wordmark"><span class="j">JSR</span> <span class="f">FIX</span></div>
+        <div class="lema">REPARACIÓN PROFESIONAL</div>
+        <div class="peq"><b>${esc(CONFIG.NOMBRE_NEGOCIO)}</b></div>
         ${CONFIG.DIRECCION ? `<div class="peq">${esc(CONFIG.DIRECCION)}</div>` : ''}
+        ${CONFIG.WHATSAPP_NEGOCIO ? `<div class="peq">Tel. ${esc(CONFIG.WHATSAPP_NEGOCIO.replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3'))}</div>` : ''}
         <div class="peq" style="margin-top:10px">FOLIO</div>
         <div class="folio folio-big">${esc(o.folio)}</div>
         <div class="qr">${qr || '<p class="peq">Usa el folio para consultar</p>'}</div>
