@@ -233,7 +233,7 @@ input[type=number] { -moz-appearance: textfield; }
 .ticket .lema { display: inline-block; background: #e4651a; color: #fff; font-weight: 700; font-size: 11px; letter-spacing: .04em; border-radius: 999px; padding: 4px 12px; margin: 8px 0 2px; }
 
 /* ---- Barra de pestañas inferior ---- */
-.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: grid; grid-template-columns: repeat(4, 1fr);
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
   padding: 6px 8px max(8px, env(safe-area-inset-bottom)); background: var(--mat); box-shadow: 0 -.5px 0 var(--sep);
   -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); }
 .tab { border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; font-weight: 600; color: var(--gris); padding: 4px 0; min-height: 48px; }
@@ -387,3 +387,11 @@ input[type=number] { -moz-appearance: textfield; }
 .forma span { height: 48px; display: grid; place-items: center; }
 .forma small { font-size: 10px; color: var(--txt2); text-align: center; line-height: 1.15; }
 .forma.activo { box-shadow: inset 0 0 0 2px var(--marca-vivo); }
+
+/* Empleados */
+.persona { display: grid; grid-template-columns: 40px minmax(0,1fr) auto; gap: 12px; align-items: center; }
+.persona .av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; background: var(--acento-btn, var(--marca)); }
+.persona.inactivo .av { background: var(--gris); }
+.persona.inactivo .t1 { color: var(--txt3); }
+.etiqueta-rol { font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--bg3, rgba(120,120,128,.16)); color: var(--txt2, inherit); }
+#e-rol { grid-template-columns: 1fr 1fr; }
