@@ -166,7 +166,7 @@ const Store = (() => {
       const { data, error } = await sb.from('modelos').select('*').order('orden').order('modelo'); if (error) throw error; return data;
     },
     async guardarModelo(m) {
-      revisar(); if (!sb) { const i = MODELOS_DEMO.findIndex(x => x.id === m.id); if (i >= 0) MODELOS_DEMO[i] = { ...MODELOS_DEMO[i], ...m }; else MODELOS_DEMO.push({ ...m, id: nuevoToken() }); return m; }
+      revisar(); if (!sb) { const i = MODELOS_DEMO.findIndex(x => x.id === m.id); if (i >= 0) MODELOS_DEMO[i] = { ...MODELOS_DEMO[i], ...m }; else { const n = { ...m, id: nuevoToken() }; MODELOS_DEMO.push(n); return n; } return m; }
       const q = m.id ? sb.from('modelos').update(m).eq('id', m.id) : sb.from('modelos').insert(m);
       const { data, error } = await q.select().single(); if (error) throw error; return data;
     },
