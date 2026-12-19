@@ -161,6 +161,19 @@ const Store = (() => {
 
     // ---------- archivos públicos (portada e íconos) ----------
     urlPublica(nombre) { return CONFIG.SUPABASE_URL ? `${CONFIG.SUPABASE_URL}/storage/v1/object/public/publico/${nombre}` : ''; },
+    async modelos() {
+      if (!sb) return MODELOS_DEMO;
+      const { data, error } = await sb.from('modelos').select('*').order('orden').order('modelo'); if (error) throw error; return data;
+    },
+    async guardarModelo(m) {
+      revisar(); if (!sb) { const i = MODELOS_DEMO.findIndex(x => x.id === m.id); if (i >= 0) MODELOS_DEMO[i] = { ...MODELOS_DEMO[i], ...m }; else MODELOS_DEMO.push({ ...m, id: nuevoToken() }); return m; }
+      const q = m.id ? sb.from('modelos').update(m).eq('id', m.id) : sb.from('modelos').insert(m);
+      const { data, error } = await q.select().single(); if (error) throw error; return data;
+    },
+    async borrarModelo(id) {
+      revisar(); if (!sb) { const i = MODELOS_DEMO.findIndex(x => x.id === id); if (i >= 0) MODELOS_DEMO.splice(i, 1); return; }
+      const { error } = await sb.from('modelos').delete().eq('id', id); if (error) throw error;
+    },
     async guardarTema(t) {
       const limpio = { acento: t.acento, fuente: t.fuente, radio: t.radio, bloques: t.bloques, barras: t.barras, modo: t.modo };
       if (!sb) { try { localStorage.setItem('tema_v1', JSON.stringify(limpio)); } catch { } return; }
@@ -361,3 +374,51 @@ function diasListo(o) {
   return Math.floor((Date.now() - new Date(f).getTime()) / 864e5);
 }
 const DIAS_OLVIDADO = 15;
+
+// ===== Dibujo de equipos (vista trasera según la forma de sus cámaras) =====
+let _idDisp = 0;
+function dispositivoSVG(m, ancho = 56) {
+  m = m || {}; const id = 'd' + (++_idDisp);
+  const base = m.color || '#2c2c2e', rgb = _hex(base), claro = _lum(rgb) > 0.45;
+  const modulo = _aHex(_mezcla(rgb, claro ? [0, 0, 0] : [255, 255, 255], claro ? 0.10 : 0.12));
+  const borde = _aHex(_mezcla(rgb, [0, 0, 0], 0.25));
+  const lente = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#16161a" stroke="${_aHex(_mezcla(rgb, [0, 0, 0], .45))}" stroke-width="1"/><circle cx="${x}" cy="${y}" r="${r * .55}" fill="#25252d"/><circle cx="${x - r * .3}" cy="${y - r * .3}" r="${r * .18}" fill="#fff" opacity=".55"/>`;
+  const flash = (x, y) => `<circle cx="${x}" cy="${y}" r="2.2" fill="#f3ead2" opacity=".9"/>`;
+  const grad = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient></defs>`;
+  if (m.tipo === 'laptop' || m.forma === 'laptop')
+    return `<svg width="${ancho}" height="${ancho * .7}" viewBox="0 0 120 84" aria-hidden="true">${grad}<rect x="14" y="4" width="92" height="62" rx="6" fill="${borde}"/><rect x="19" y="9" width="82" height="52" rx="2" fill="#1d2430"/><rect x="19" y="9" width="82" height="52" rx="2" fill="url(#${id})"/><path d="M4 70h112l-6 10H10z" fill="${base}"/><path d="M4 70h112l-6 10H10z" fill="url(#${id})"/><rect x="50" y="70" width="20" height="3" rx="1.5" fill="${borde}"/></svg>`;
+  if (m.tipo === 'tablet' || m.forma === 'tablet')
+    return `<svg width="${ancho}" height="${ancho * 1.3}" viewBox="0 0 92 120" aria-hidden="true">${grad}<rect x="2" y="2" width="88" height="116" rx="9" fill="${base}" stroke="${borde}" stroke-width="1.5"/><rect x="2" y="2" width="88" height="116" rx="9" fill="url(#${id})"/>${lente(14, 14, 5)}</svg>`;
+  let cam = '';
+  switch (m.forma) {
+    case 'iphone-pro': cam = `<rect x="6" y="6" width="27" height="27" rx="8" fill="${modulo}"/>${lente(14, 14, 5.2)}${lente(14, 26, 5.2)}${lente(25.5, 20, 5.2)}${flash(26, 10)}`; break;
+    case 'iphone-diag': cam = `<rect x="6" y="6" width="24" height="24" rx="7" fill="${modulo}"/>${lente(13, 13, 4.8)}${lente(23, 23, 4.8)}${flash(24, 12)}`; break;
+    case 'iphone-cuadro': cam = `<rect x="6" y="6" width="24" height="24" rx="7" fill="${modulo}"/>${lente(13, 13, 4.8)}${lente(13, 23.5, 4.8)}${flash(24, 13)}`; break;
+    case 'iphone-16': cam = `<rect x="7" y="6" width="14" height="27" rx="7" fill="${modulo}"/>${lente(14, 13, 4.6)}${lente(14, 26, 4.6)}${flash(25, 12)}`; break;
+    case 'iphone-vert': cam = `<rect x="7" y="6" width="13" height="25" rx="6.5" fill="${modulo}"/>${lente(13.5, 12.5, 4.3)}${lente(13.5, 24.5, 4.3)}${flash(24, 18)}`; break;
+    case 'iphone-uno': cam = `${lente(13, 13, 5)}${flash(22, 12)}`; break;
+    case 'samsung-a': cam = `${lente(12, 12, 4.6)}${lente(12, 24, 4.6)}${lente(12, 36, 4.6)}${flash(21, 12)}`; break;
+    case 'samsung-s': cam = `${lente(12, 12, 5.2)}${lente(12, 25, 5.2)}${lente(12, 38, 5.2)}${flash(22, 12)}`; break;
+    case 'moto-cuadro': cam = `<rect x="6" y="6" width="25" height="25" rx="6" fill="${modulo}"/>${lente(13.5, 13.5, 5)}${lente(13.5, 24.5, 4)}${lente(24, 13.5, 3)}${flash(24, 23)}`; break;
+    case 'xiaomi': cam = `<rect x="6" y="6" width="21" height="34" rx="6" fill="${modulo}"/>${lente(16.5, 14, 5.2)}${lente(16.5, 27, 4.6)}${flash(16.5, 36)}`; break;
+    case 'isla': cam = `<circle cx="20" cy="20" r="14" fill="${modulo}"/>${lente(14.5, 20, 4.8)}${lente(25.5, 20, 4.8)}${flash(20, 29)}`; break;
+    default: cam = `${lente(12, 12, 4.6)}${lente(12, 24, 4.6)}${flash(21, 12)}`;
+  }
+  return `<svg width="${ancho}" height="${ancho * 2}" viewBox="0 0 60 120" aria-hidden="true">${grad}<rect x="1.5" y="1.5" width="57" height="117" rx="10" fill="${base}" stroke="${borde}" stroke-width="1.5"/><rect x="1.5" y="1.5" width="57" height="117" rx="10" fill="url(#${id})"/>${cam}</svg>`;
+}
+// Imagen del modelo: foto subida por el taller o dibujo
+function imagenModelo(m, ancho = 56) {
+  if (m && m.imagen) return `<img src="${esc(Store.urlPublica(m.imagen))}" alt="" style="width:${ancho}px;height:${ancho * 2}px;object-fit:contain" loading="lazy">`;
+  return dispositivoSVG(m, ancho);
+}
+
+// Catálogo de muestra para el modo demo (en la base de datos real vive en la tabla modelos)
+const MODELOS_DEMO = [
+  ['Apple','iPhone 16 Pro Max','iphone-pro','#c9b8a3'],['Apple','iPhone 16','iphone-16','#a9c6dc'],['Apple','iPhone 15','iphone-diag','#f2d7da'],['Apple','iPhone 14 Pro','iphone-pro','#f0e3c8'],
+  ['Apple','iPhone 13','iphone-diag','#e8c6cf'],['Apple','iPhone 12','iphone-cuadro','#3b4b66'],['Apple','iPhone 11','iphone-cuadro','#e9e1f1'],['Apple','iPhone XR','iphone-uno','#d6402f'],
+  ['Samsung','Galaxy S24 Ultra','samsung-s','#5a5a5f'],['Samsung','Galaxy A55','samsung-a','#c7d6ea'],['Samsung','Galaxy A15','samsung-a','#2f3f5c'],['Samsung','Galaxy A54','samsung-a','#d7e8c6'],
+  ['Motorola','Moto G84','moto-cuadro','#a3263a'],['Motorola','Moto G54','moto-cuadro','#1e3a5f'],['Motorola','Moto G24','moto-cuadro','#c9c3d9'],
+  ['Xiaomi','Redmi Note 13','xiaomi','#c9e0e0'],['Xiaomi','Redmi 12','xiaomi','#bcc4cf'],['Xiaomi','POCO X6 Pro','xiaomi','#f2c94c'],
+  ['OPPO','A79','isla','#3c5c4a'],['Honor','Magic 6 Lite','isla','#e07b39'],['Huawei','nova 12i','isla','#e6e1ef'],
+].map(([marca, modelo, forma, color], i) => ({ id: 'demo' + i, marca, modelo, forma, color, tipo: 'celular', orden: i }))
+ .concat([{ id: 'demot', marca: 'Apple', modelo: 'iPad (10.ª gen.)', tipo: 'tablet', forma: 'tablet', color: '#9bb6d3', orden: 50 }, { id: 'demol', marca: 'Computadora', modelo: 'Laptop', tipo: 'laptop', forma: 'laptop', color: '#9a9aa0', orden: 60 }]);

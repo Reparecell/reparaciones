@@ -238,7 +238,8 @@ function detalle(id) {
     html: `
       <div class="cabecera">
         <span class="avatar" style="background:${COLOR[o.estado]}">${esc(iniciales(o.cliente))}</span>
-        <div style="min-width:0"><h3>${esc(o.equipo)}</h3><p>${esc(o.cliente)} · ${esc(textoDias(dias(o)))} en el taller</p></div>
+        <div style="min-width:0;flex:1"><h3>${esc(o.equipo)}</h3><p>${esc(o.cliente)} · ${esc(textoDias(dias(o)))} en el taller</p></div>
+        ${modeloDe(o) ? `<span class="eq-cab">${imagenModelo(modeloDe(o), 28)}</span>` : ''}
       </div>
 
       <div class="progreso">
@@ -429,7 +430,10 @@ $('btn-nueva').onclick = () => {
       </div>
       <h3 class="seccion-tit">Equipo</h3>
       <div class="form-grupo">
-        <div class="campo"><label for="n-equipo">Modelo</label><input id="n-equipo" autocomplete="off" placeholder="iPhone 11 negro" enterkeyhint="next"></div>
+        <button type="button" class="campo elegido" id="n-elegir"><span class="eq-img" id="n-eq-img">${icono('celular', 26)}</span><span class="eq-txt"><b id="n-eq-txt">Elegir modelo</b><small id="n-eq-sub">Toca para ver marcas y modelos</small></span>${icono('flecha', 18)}</button>
+        <div id="n-selector"></div>
+        <div class="campo"><label for="n-equipo">Modelo</label><input id="n-equipo" autocomplete="off" placeholder="O escríbelo aquí" enterkeyhint="next"></div>
+        <div class="campo"><label for="n-color">Color</label><input id="n-color" autocomplete="off" placeholder="Negro, azul…" enterkeyhint="next"></div>
         <div class="campo"><label for="n-acc">Accesorios</label><input id="n-acc" autocomplete="off" placeholder="Funda, sin chip"></div>
         <div class="campo col"><label for="n-falla">Falla que reporta</label><textarea id="n-falla" placeholder="Pantalla estrellada, no da touch"></textarea></div>
       </div>
@@ -453,6 +457,12 @@ $('btn-nueva').onclick = () => {
       <button class="btn press" id="n-guardar2">Guardar y ver ticket</button>`,
   });
   const pad = firmaPad($('n-firma'));
+  const sel = selectorModelos($('n-selector'), m => {
+    $('n-equipo').value = nombreModelo(m); $('n-eq-txt').textContent = nombreModelo(m); $('n-eq-sub').textContent = 'Cambiar modelo';
+    $('n-eq-img').innerHTML = imagenModelo(m, 22); $('n-color').focus();
+  });
+  $('n-elegir').onclick = () => sel.alternar();
+  $('n-equipo').oninput = () => { sel.limpiar(); $('n-eq-txt').textContent = $('n-equipo').value || 'Elegir modelo'; $('n-eq-img').innerHTML = icono('celular', 26); };
   const fotosNuevas = [];
   const pintarFotos = () => {
     const cont = $('n-fotos'), add = cont.querySelector('.agregar');
@@ -466,13 +476,14 @@ $('btn-nueva').onclick = () => {
   setTimeout(() => $('n-cliente') && $('n-cliente').focus(), 380);
   const guardar = async () => {
     const err = m => { $('n-error').textContent = m; vibrar([30, 40, 30]); };
-    const cliente = $('n-cliente').value.trim(), tel = soloDigitos($('n-tel').value), equipo = $('n-equipo').value.trim();
+    const color = $('n-color').value.trim(), equipo = [$('n-equipo').value.trim(), color.toLowerCase()].filter(Boolean).join(' ');
+    const cliente = $('n-cliente').value.trim(), tel = soloDigitos($('n-tel').value);
     if (!cliente) return err('Escribe el nombre del cliente.');
     if (tel.length < 10) return err('Escribe el celular completo (10 dígitos).');
-    if (!equipo) return err('Escribe el modelo del equipo.');
+    if (!$('n-equipo').value.trim()) return err('Elige o escribe el modelo del equipo.');
     $('n-guardar').disabled = $('n-guardar2').disabled = true;
     try {
-      let o = await Store.crear({ cliente, telefono: tel, equipo, falla: $('n-falla').value.trim(), accesorios: $('n-acc').value.trim(), costo: num($('n-costo').value), anticipo: num($('n-anticipo').value),
+      let o = await Store.crear({ cliente, telefono: tel, equipo, modelo_id: sel.elegido() ? sel.elegido().id : null, falla: $('n-falla').value.trim(), accesorios: $('n-acc').value.trim(), costo: num($('n-costo').value), anticipo: num($('n-anticipo').value),
         tecnico: $('n-tecnico').value.trim() || null, garantia_dias: Math.max(0, parseInt($('n-garantia').value || '0', 10)) });
       ordenes.unshift(o); pintar();
       const extra = {};
