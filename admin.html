@@ -38,13 +38,14 @@
 <div id="vista-app" hidden>
   <header class="nav" id="nav">
     <div class="nav-fila">
-      <button class="nav-btn" id="btn-salir">Salir</button>
+      <button class="nav-btn" id="btn-ajustes">Ajustes</button>
       <span class="nav-titulo negocio"></span>
       <a class="nav-btn" href="index.html" target="_blank" rel="noopener">Vista cliente</a>
     </div>
   </header>
 
   <main class="contenido">
+   <section id="tab-ordenes">
     <div class="wordmark" style="font-size:20px;margin-top:6px"><span class="j">JSR</span> <span class="f">FIX</span></div>
     <h1 class="titulo-grande negocio" style="margin-top:6px"></h1>
     <p class="subtitulo" id="saludo"></p>
@@ -59,9 +60,34 @@
     <nav class="segmentos" id="segmentos"></nav>
     <p class="error" id="error-lista"></p>
     <section id="lista"><div class="vacio">Cargando…</div></section>
+   </section>
+
+   <section id="tab-inventario" hidden>
+    <h1 class="titulo-grande" style="margin-top:10px">Inventario</h1>
+    <p class="subtitulo" id="inv-sub">Refacciones del taller</p>
+    <div class="buscar">
+      <svg class="lupa" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <input id="buscar-inv" type="search" placeholder="Buscar refacción" autocomplete="off">
+    </div>
+    <p class="error" id="error-inv"></p>
+    <section id="lista-inv"><div class="vacio">Cargando…</div></section>
+   </section>
+
+   <section id="tab-reportes" hidden>
+    <h1 class="titulo-grande" style="margin-top:10px">Reportes</h1>
+    <p class="subtitulo">Lo que se ha cobrado y reparado</p>
+    <div class="seg-ctrl" id="periodos"></div>
+    <section id="reporte"></section>
+   </section>
   </main>
 
-  <button class="fab press" id="btn-nueva"><span style="font-size:22px;line-height:1">＋</span> Registrar equipo</button>
+  <button class="fab press" id="btn-nueva"><span style="font-size:22px;line-height:1">＋</span> <span id="fab-txt">Registrar equipo</span></button>
+
+  <nav class="tabbar" aria-label="Secciones">
+    <button class="tab activo press" data-tab="ordenes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>Órdenes</button>
+    <button class="tab press" data-tab="inventario"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></svg>Inventario</button>
+    <button class="tab press" data-tab="reportes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/></svg>Reportes</button>
+  </nav>
 </div>
 
 <!-- ===== Hoja deslizable ===== -->
@@ -89,10 +115,10 @@ const ORDEN_SECCION = ['listo', 'reparando', 'esperando_pieza', 'diagnostico', '
 const SIGUIENTE = { recibido: 'diagnostico', diagnostico: 'reparando', esperando_pieza: 'reparando', reparando: 'listo', listo: 'entregado' };
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-let ordenes = [], filtro = 'taller', texto = '', abierta = null;
+let ordenes = [], filtro = 'taller', texto = '', abierta = null, tab = 'ordenes';
 
 document.querySelectorAll('.negocio').forEach(el => el.textContent = CONFIG.NOMBRE_NEGOCIO);
-if (Store.modo === 'demo') { $('banner').hidden = false; $('btn-salir').hidden = true; }
+if (Store.modo === 'demo') { $('banner').hidden = false; }
 
 // ---------- utilidades ----------
 const num = v => (v === '' || v == null) ? null : Number(v);
@@ -197,7 +223,7 @@ async function iniciar() {
   try {
     const s = await Store.sesion();
     $('vista-login').hidden = !!s; $('vista-app').hidden = !s;
-    if (s) { saludar(); cargar(); }
+    if (s) { saludar(); cargar(); revisarIconos(); }
     else $('email').focus();
   } catch (e) { $('vista-login').hidden = false; $('error-login').textContent = e.message; }
 }
@@ -212,7 +238,7 @@ $('form-login').onsubmit = async ev => {
   catch (e) { $('error-login').textContent = 'Usuario o contraseña incorrectos'; vibrar([30, 40, 30]); }
   finally { $('btn-entrar').disabled = false; }
 };
-$('btn-salir').onclick = async () => { await Store.salir(); location.reload(); };
+
 
 // ---------- datos ----------
 async function cargar(silencioso) {
@@ -271,7 +297,7 @@ function fila(o) {
 }
 
 function pintar() {
-  pintarResumen(); pintarSegmentos();
+  pintarResumen(); pintarSegmentos(); pintarTecnicos(); if (tab === 'reportes') pintarReporte();
   const t = texto.toLowerCase(), td = soloDigitos(texto);
   const vis = ordenes.filter(o => FILTROS[filtro].f(o) && (!t ||
     [o.folio, o.cliente, o.equipo, o.falla].some(v => String(v || '').toLowerCase().includes(t)) ||
@@ -334,6 +360,23 @@ function detalle(id) {
       </div>
       <p class="ayuda" id="d-resta">${r ? 'Por cobrar: <b>' + esc(fmtDinero(r)) + '</b>' : ''}</p>
 
+      <h3 class="seccion-tit">Taller</h3>
+      <div class="form-grupo">
+        <div class="campo"><label for="d-tecnico">Técnico</label><input id="d-tecnico" list="lista-tecnicos" autocomplete="off" placeholder="¿Quién lo repara?" value="${esc(o.tecnico || '')}"></div>
+        <div class="campo"><label for="d-garantia">Garantía</label><input id="d-garantia" type="number" min="0" inputmode="numeric" value="${o.garantia_dias ?? 30}"><span style="color:var(--txt2)">días</span></div>
+      </div>
+      ${o.estado === 'entregado' && o.entregado_en ? `<p class="ayuda garantia" style="margin-top:6px">${garantiaTexto(o)}</p>` : ''}
+
+      <h3 class="seccion-tit">Fotos del equipo</h3>
+      <div class="form-grupo"><div class="fotos" id="d-fotos">${(o.fotos || []).map(r => `<button class="foto" data-ruta="${esc(r)}"><img alt="Foto del equipo"></button>`).join('')}
+        <label class="foto agregar" aria-label="Agregar fotos">＋<input type="file" accept="image/*" capture="environment" multiple id="d-mas-fotos"></label></div></div>
+
+      ${o.firma_recibe || o.firma_entrega ? `<h3 class="seccion-tit">Firmas del cliente</h3>
+      <div class="form-grupo"><div class="fotos" style="grid-template-columns:1fr 1fr">
+        ${o.firma_recibe ? `<div><img class="firma-img" data-ruta="${esc(o.firma_recibe)}" alt="Firma al dejar"><p class="ayuda" style="margin:4px 0 0">Al dejarlo</p></div>` : ''}
+        ${o.firma_entrega ? `<div><img class="firma-img" data-ruta="${esc(o.firma_entrega)}" alt="Firma al recoger"><p class="ayuda" style="margin:4px 0 0">Al recogerlo</p></div>` : ''}
+      </div></div>` : ''}
+
       <h3 class="seccion-tit">Datos del equipo</h3>
       <div class="form-grupo info">
         <div class="campo"><span>Celular</span><span><a href="tel:${esc(o.telefono)}">${esc(o.telefono)}</a></span></div>
@@ -349,13 +392,24 @@ function detalle(id) {
   $('d-wa').href = linkWhats(o);
   const calcResta = () => { const x = resta({ costo: num($('d-costo').value), anticipo: num($('d-anticipo').value) }); $('d-resta').innerHTML = x ? 'Por cobrar: <b>' + esc(fmtDinero(x)) + '</b>' : ''; };
   $('d-costo').oninput = calcResta; $('d-anticipo').oninput = calcResta;
-  if ($('d-avanzar')) $('d-avanzar').onclick = () => cambiarEstado(o, sig);
-  $('sheet-cuerpo').querySelectorAll('.est').forEach(b => b.onclick = () => { if (b.dataset.e !== o.estado) cambiarEstado(o, b.dataset.e); });
+  if ($('d-avanzar')) $('d-avanzar').onclick = () => sig === 'entregado' ? entrega(o) : cambiarEstado(o, sig);
+  $('sheet-cuerpo').querySelectorAll('.est').forEach(b => b.onclick = () => { if (b.dataset.e === o.estado) return; b.dataset.e === 'entregado' ? entrega(o) : cambiarEstado(o, b.dataset.e); });
+  cargarImagenes($('sheet-cuerpo'));
+  $('d-mas-fotos').onchange = async ev => {
+    const files = [...ev.target.files]; if (!files.length) return;
+    try {
+      aviso('Subiendo fotos…');
+      const nuevas = await subirFotos(o.id, files, (o.fotos || []).length);
+      const n = await Store.actualizar(o.id, { fotos: [...(o.fotos || []), ...nuevas] });
+      reemplazar(n); detalle(n.id); aviso(nuevas.length === 1 ? 'Foto agregada' : nuevas.length + ' fotos agregadas'); vibrar(10);
+    } catch (e) { $('d-error').textContent = 'No se pudieron subir las fotos: ' + (e.message || e); }
+  };
   $('d-ticket').onclick = () => ticket(o);
   $('d-guardar').onclick = async () => {
     $('d-guardar').disabled = true;
     try {
-      const n = await Store.actualizar(o.id, { nota_cliente: $('d-nota').value.trim(), costo: num($('d-costo').value), anticipo: num($('d-anticipo').value) });
+      const n = await Store.actualizar(o.id, { nota_cliente: $('d-nota').value.trim(), costo: num($('d-costo').value), anticipo: num($('d-anticipo').value),
+        tecnico: $('d-tecnico').value.trim() || null, garantia_dias: Math.max(0, parseInt($('d-garantia').value || '0', 10)) });
       reemplazar(n); hoja.cerrar(); aviso('Cambios guardados'); vibrar(10);
     } catch (e) { $('d-error').textContent = 'No se pudo guardar: ' + (e.message || e); $('d-guardar').disabled = false; }
   };
@@ -436,6 +490,7 @@ function ticket(o) {
 
 // ---------- nueva orden ----------
 $('btn-nueva').onclick = () => {
+  if (tab === 'inventario') return editarRefaccion();
   hoja.abrir({
     titulo: 'Registrar equipo',
     izquierda: 'Cancelar',
@@ -452,14 +507,36 @@ $('btn-nueva').onclick = () => {
         <div class="campo"><label for="n-acc">Accesorios</label><input id="n-acc" autocomplete="off" placeholder="Funda, sin chip"></div>
         <div class="campo col"><label for="n-falla">Falla que reporta</label><textarea id="n-falla" placeholder="Pantalla estrellada, no da touch"></textarea></div>
       </div>
+      <h3 class="seccion-tit">Fotos de cómo llega</h3>
+      <div class="form-grupo"><div class="fotos" id="n-fotos"><label class="foto agregar" aria-label="Tomar fotos">＋<input type="file" accept="image/*" capture="environment" multiple id="n-input-fotos"></label></div></div>
+      <p class="ayuda">Toma fotos de rayones, golpes o pantalla rota. Sirven como prueba si hay algún reclamo.</p>
+      <h3 class="seccion-tit">Taller</h3>
+      <div class="form-grupo">
+        <div class="campo"><label for="n-tecnico">Técnico</label><input id="n-tecnico" list="lista-tecnicos" autocomplete="off" placeholder="¿Quién lo repara?"></div>
+        <div class="campo"><label for="n-garantia">Garantía</label><input id="n-garantia" type="number" min="0" inputmode="numeric" value="30"><span style="color:var(--txt2)">días</span></div>
+      </div>
       <h3 class="seccion-tit">Cobro</h3>
       <div class="form-grupo">
         <div class="campo"><label for="n-costo">Costo</label><input id="n-costo" type="number" min="0" inputmode="decimal" placeholder="$0"></div>
         <div class="campo"><label for="n-anticipo">Anticipo</label><input id="n-anticipo" type="number" min="0" inputmode="decimal" placeholder="$0"></div>
       </div>
+      <h3 class="seccion-tit">Firma del cliente al dejar el equipo</h3>
+      <div class="form-grupo" style="padding-top:12px">${htmlFirma('n-firma')}</div>
+      <p class="ayuda">Con su firma acepta las condiciones y el presupuesto.</p>
       <p class="error" id="n-error"></p>
       <button class="btn press" id="n-guardar2">Guardar y ver ticket</button>`,
   });
+  const pad = firmaPad($('n-firma'));
+  const fotosNuevas = [];
+  const pintarFotos = () => {
+    const cont = $('n-fotos'), add = cont.querySelector('.agregar');
+    cont.querySelectorAll('.foto:not(.agregar)').forEach(x => x.remove());
+    fotosNuevas.forEach((f, i) => { const b = document.createElement('div'); b.className = 'foto'; const im = document.createElement('img'); im.src = f.url; im.alt = 'Foto ' + (i + 1);
+      const q = document.createElement('button'); q.className = 'quitar'; q.textContent = '✕'; q.setAttribute('aria-label', 'Quitar foto'); q.onclick = () => { URL.revokeObjectURL(f.url); fotosNuevas.splice(i, 1); pintarFotos(); };
+      b.append(im, q); cont.insertBefore(b, add); });
+  };
+  $('n-input-fotos').onchange = ev => { [...ev.target.files].forEach(f => fotosNuevas.push({ file: f, url: URL.createObjectURL(f) })); ev.target.value = ''; pintarFotos(); };
+  Store.usuario().then(u => { if ($('n-tecnico') && !$('n-tecnico').value && u !== 'Demo') $('n-tecnico').value = u; }).catch(() => {});
   setTimeout(() => $('n-cliente') && $('n-cliente').focus(), 380);
   const guardar = async () => {
     const err = m => { $('n-error').textContent = m; vibrar([30, 40, 30]); };
@@ -469,12 +546,306 @@ $('btn-nueva').onclick = () => {
     if (!equipo) return err('Escribe el modelo del equipo.');
     $('n-guardar').disabled = $('n-guardar2').disabled = true;
     try {
-      const o = await Store.crear({ cliente, telefono: tel, equipo, falla: $('n-falla').value.trim(), accesorios: $('n-acc').value.trim(), costo: num($('n-costo').value), anticipo: num($('n-anticipo').value) });
-      ordenes.unshift(o); pintar(); vibrar(15); ticket(o); aviso('Equipo registrado');
+      let o = await Store.crear({ cliente, telefono: tel, equipo, falla: $('n-falla').value.trim(), accesorios: $('n-acc').value.trim(), costo: num($('n-costo').value), anticipo: num($('n-anticipo').value),
+        tecnico: $('n-tecnico').value.trim() || null, garantia_dias: Math.max(0, parseInt($('n-garantia').value || '0', 10)) });
+      ordenes.unshift(o); pintar();
+      const extra = {};
+      try {
+        if (fotosNuevas.length) { $('n-guardar2').textContent = 'Subiendo fotos…'; extra.fotos = await subirFotos(o.id, fotosNuevas.map(f => f.file), 0); }
+        if (!pad.vacia()) extra.firma_recibe = await Store.subirArchivo(await pad.blob(), `${o.id}/firma-recibe.png`);
+        if (Object.keys(extra).length) { o = await Store.actualizar(o.id, extra); reemplazar(o); }
+      } catch (e2) { aviso('Se guardó la orden, pero no las fotos o la firma'); }
+      fotosNuevas.forEach(f => URL.revokeObjectURL(f.url));
+      vibrar(15); ticket(o); aviso('Equipo registrado');
     } catch (e) { err('No se pudo guardar: ' + (e.message || e)); $('n-guardar').disabled = $('n-guardar2').disabled = false; }
   };
   $('n-guardar').onclick = guardar; $('n-guardar2').onclick = guardar;
 };
+
+
+// ---------- garantía ----------
+function garantiaHasta(o) { if (!o.entregado_en) return null; const d = new Date(o.entregado_en); d.setDate(d.getDate() + Number(o.garantia_dias || 0)); return d; }
+function garantiaTexto(o) {
+  const h = garantiaHasta(o); if (!h || !Number(o.garantia_dias)) return 'Sin garantía';
+  const vig = h > new Date();
+  return `<span class="p" style="background:${vig ? 'var(--verde)' : 'var(--gris)'}"></span>Garantía ${vig ? 'vigente hasta' : 'venció el'} <b>${esc(h.toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }))}</b>`;
+}
+
+// ---------- fotos ----------
+async function subirFotos(id, files, desde) {
+  const rutas = [];
+  for (let i = 0; i < files.length; i++) {
+    const blob = await comprimirFoto(files[i]);
+    rutas.push(await Store.subirArchivo(blob, `${id}/foto-${Date.now()}-${desde + i}.jpg`));
+  }
+  return rutas;
+}
+async function cargarImagenes(cont) {
+  const els = [...cont.querySelectorAll('[data-ruta]')]; if (!els.length) return;
+  try {
+    const urls = await Store.urlsArchivos(els.map(e => e.dataset.ruta));
+    els.forEach(e => { const u = urls[e.dataset.ruta]; if (!u) return; const img = e.tagName === 'IMG' ? e : e.querySelector('img'); img.src = u;
+      if (e.tagName === 'BUTTON') e.onclick = () => verFoto(u); });
+  } catch { }
+}
+function verFoto(url) {
+  const v = document.createElement('div'); v.className = 'visor'; v.setAttribute('role', 'dialog');
+  const img = document.createElement('img'); img.src = url; img.alt = 'Foto del equipo';
+  const x = document.createElement('button'); x.textContent = '✕'; x.setAttribute('aria-label', 'Cerrar');
+  v.append(img, x); document.body.append(v);
+  const cerrar = () => { v.remove(); removeEventListener('keydown', esc_); };
+  const esc_ = e => { if (e.key === 'Escape') cerrar(); };
+  v.onclick = cerrar; addEventListener('keydown', esc_);
+}
+
+// ---------- firma ----------
+function htmlFirma(id) { return `<div class="firma"><canvas id="${id}" aria-label="Espacio para firmar"></canvas><div class="linea-firma"></div><span class="x">✕</span><button type="button" class="borrar-firma" data-borra="${id}">Borrar</button></div>`; }
+function firmaPad(canvas) {
+  const dpr = Math.max(1, devicePixelRatio || 1), ctx = canvas.getContext('2d');
+  let trazos = 0, dibujando = false, ult = null;
+  const ajustar = () => { const r = canvas.getBoundingClientRect(); canvas.width = r.width * dpr; canvas.height = r.height * dpr; ctx.scale(dpr, dpr); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111'; trazos = 0; };
+  requestAnimationFrame(ajustar);
+  const pos = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, t: e.timeStamp }; };
+  canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); dibujando = true; ult = pos(e); ctx.beginPath(); ctx.arc(ult.x, ult.y, 1.2, 0, 7); ctx.fillStyle = '#111'; ctx.fill(); trazos++; });
+  canvas.addEventListener('pointermove', e => {
+    if (!dibujando) return; const p = pos(e);
+    const v = Math.hypot(p.x - ult.x, p.y - ult.y) / Math.max(1, p.t - ult.t);
+    ctx.lineWidth = Math.max(1.4, Math.min(3.2, 3.4 - v * 1.2));
+    ctx.beginPath(); ctx.moveTo(ult.x, ult.y); ctx.lineTo(p.x, p.y); ctx.stroke(); ult = p;
+  });
+  const fin = () => { dibujando = false; };
+  canvas.addEventListener('pointerup', fin); canvas.addEventListener('pointercancel', fin);
+  const b = document.querySelector(`[data-borra="${canvas.id}"]`);
+  if (b) b.onclick = () => { ctx.clearRect(0, 0, canvas.width, canvas.height); trazos = 0; };
+  return { vacia: () => trazos === 0, blob: () => new Promise(ok => canvas.toBlob(ok, 'image/png')) };
+}
+
+// ---------- entregar al cliente ----------
+function entrega(o) {
+  abierta = o.id;
+  const r = resta(o);
+  hoja.abrir({
+    titulo: 'Entregar equipo',
+    izquierda: 'Cancelar',
+    html: `
+      <div class="cabecera">
+        <span class="avatar" style="background:${COLOR.entregado}">${esc(iniciales(o.cliente))}</span>
+        <div style="min-width:0"><h3>${esc(o.equipo)}</h3><p>${esc(o.cliente)} · <span class="folio">${esc(o.folio)}</span></p></div>
+      </div>
+      <div class="form-grupo info">
+        ${o.costo != null ? `<div class="campo"><span>Costo</span><span>${esc(fmtDinero(o.costo))}</span></div>` : ''}
+        ${Number(o.anticipo) ? `<div class="campo"><span>Anticipo</span><span>− ${esc(fmtDinero(o.anticipo))}</span></div>` : ''}
+        <div class="campo"><span>Cobrar ahora</span><span style="font-size:22px;font-weight:700;color:var(--marca)">${esc(fmtDinero(r))}</span></div>
+        <div class="campo"><span>Garantía</span><span>${Number(o.garantia_dias) ? esc(o.garantia_dias + ' días') : 'Sin garantía'}</span></div>
+      </div>
+      <h3 class="seccion-tit">Firma de quien recoge</h3>
+      <div class="form-grupo" style="padding-top:12px">${htmlFirma('e-firma')}</div>
+      <p class="ayuda">Con su firma confirma que recibe su equipo funcionando.</p>
+      <p class="error" id="e-error"></p>
+      <button class="btn verde press" id="e-ok">Confirmar entrega${r ? ' · ' + esc(fmtDinero(r)) : ''}</button>`,
+  });
+  const pad = firmaPad($('e-firma'));
+  $('e-ok').onclick = async () => {
+    $('e-ok').disabled = true;
+    try {
+      const cambios = { estado: 'entregado' };
+      if (!pad.vacia()) cambios.firma_entrega = await Store.subirArchivo(await pad.blob(), `${o.id}/firma-entrega-${Date.now()}.png`);
+      const n = await Store.actualizar(o.id, cambios);
+      reemplazar(n); vibrar([15, 60, 15]); hoja.cerrar();
+      aviso(`${o.equipo} entregado`, async () => { try { const x = await Store.actualizar(o.id, { estado: o.estado }); reemplazar(x); } catch {} });
+    } catch (e) { $('e-error').textContent = 'No se pudo entregar: ' + (e.message || e); $('e-ok').disabled = false; }
+  };
+}
+
+// ---------- pestañas ----------
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => cambiarTab(b.dataset.tab));
+function cambiarTab(t) {
+  tab = t;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('activo', b.dataset.tab === t));
+  ['ordenes', 'inventario', 'reportes'].forEach(k => $('tab-' + k).hidden = k !== t);
+  $('btn-nueva').hidden = t === 'reportes';
+  $('fab-txt').textContent = t === 'inventario' ? 'Agregar refacción' : 'Registrar equipo';
+  scrollTo(0, 0);
+  if (t === 'inventario') cargarInventario();
+  if (t === 'reportes') pintarReporte();
+  vibrar(5);
+}
+
+// lista de técnicos para autocompletar
+function pintarTecnicos() {
+  let dl = $('lista-tecnicos'); if (!dl) { dl = document.createElement('datalist'); dl.id = 'lista-tecnicos'; document.body.append(dl); }
+  const ts = [...new Set(ordenes.map(o => (o.tecnico || '').trim()).filter(Boolean))];
+  dl.innerHTML = ts.map(t => `<option value="${esc(t)}">`).join('');
+}
+
+// ---------- inventario ----------
+let refacciones = [], textoInv = '';
+async function cargarInventario() {
+  $('error-inv').textContent = '';
+  try { refacciones = await Store.refacciones(); pintarInventario(); }
+  catch (e) { $('error-inv').textContent = 'No se pudo cargar el inventario.'; $('lista-inv').innerHTML = ''; }
+}
+function pintarInventario() {
+  const bajos = refacciones.filter(r => r.cantidad <= r.minimo);
+  $('inv-sub').innerHTML = refacciones.length ? `${refacciones.length} refacciones${bajos.length ? ` · <span class="bajo">${bajos.length} por acabarse</span>` : ''}` : 'Refacciones del taller';
+  const t = textoInv.toLowerCase();
+  const vis = refacciones.filter(r => !t || r.nombre.toLowerCase().includes(t)).sort((a, b) => (a.cantidad <= a.minimo ? 0 : 1) - (b.cantidad <= b.minimo ? 0 : 1) || a.nombre.localeCompare(b.nombre));
+  if (!refacciones.length) { $('lista-inv').innerHTML = `<div class="vacio"><div class="gr">📦</div><b>Sin refacciones todavía</b><br>Agrega pantallas, centros de carga, baterías… y te aviso cuando se estén acabando.</div>`; return; }
+  if (!vis.length) { $('lista-inv').innerHTML = `<div class="vacio">Sin resultados para “${esc(textoInv)}”</div>`; return; }
+  $('lista-inv').innerHTML = `<div class="grupo" style="margin-top:8px">${vis.map(r => `
+    <div class="fila inv" data-id="${esc(r.id)}">
+      <button class="press" data-editar style="border:0;background:none;text-align:left;padding:0;min-width:0">
+        <div class="t1">${esc(r.nombre)}</div>
+        <div class="t2">${r.cantidad <= r.minimo ? `<span class="bajo">${r.cantidad === 0 ? 'Agotado' : 'Quedan pocas'}</span> · ` : ''}mínimo ${esc(r.minimo)}${r.costo != null ? ' · ' + esc(fmtDinero(r.costo)) : ''}</div>
+      </button>
+      <span class="stepper"><button data-d="-1" aria-label="Quitar una">−</button><span>${esc(r.cantidad)}</span><button data-d="1" aria-label="Agregar una">+</button></span>
+    </div>`).join('')}</div>`;
+  $('lista-inv').querySelectorAll('.fila').forEach(f => {
+    const r = refacciones.find(x => x.id === f.dataset.id);
+    f.querySelector('[data-editar]').onclick = () => editarRefaccion(r);
+    f.querySelectorAll('[data-d]').forEach(b => b.onclick = async () => {
+      const n = Math.max(0, r.cantidad + Number(b.dataset.d)); if (n === r.cantidad) return;
+      const antes = r.cantidad; r.cantidad = n; pintarInventario(); vibrar(6);
+      try { await Store.guardarRefaccion({ id: r.id, cantidad: n }); if (n <= r.minimo && antes > r.minimo) aviso(`Se está acabando: ${r.nombre}`); }
+      catch { r.cantidad = antes; pintarInventario(); aviso('No se pudo actualizar'); }
+    });
+  });
+}
+$('buscar-inv').oninput = e => { textoInv = e.target.value.trim(); pintarInventario(); };
+function editarRefaccion(r) {
+  const nueva = !r; r = r || { nombre: '', cantidad: 1, minimo: 1, costo: null };
+  hoja.abrir({
+    titulo: nueva ? 'Nueva refacción' : 'Refacción',
+    izquierda: 'Cancelar',
+    derecha: `<button class="nav-btn" id="r-guardar" style="font-weight:600">Guardar</button>`,
+    html: `
+      <div class="form-grupo" style="margin-top:8px">
+        <div class="campo"><label for="r-nombre">Nombre</label><input id="r-nombre" autocomplete="off" placeholder="Pantalla iPhone 11" value="${esc(r.nombre)}"></div>
+        <div class="campo"><label for="r-cant">En existencia</label><input id="r-cant" type="number" min="0" inputmode="numeric" value="${esc(r.cantidad)}"></div>
+        <div class="campo"><label for="r-min">Avisar con</label><input id="r-min" type="number" min="0" inputmode="numeric" value="${esc(r.minimo)}"><span style="color:var(--txt2)">o menos</span></div>
+        <div class="campo"><label for="r-costo">Costo c/u</label><input id="r-costo" type="number" min="0" inputmode="decimal" placeholder="$0" value="${r.costo ?? ''}"></div>
+      </div>
+      <p class="error" id="r-error"></p>
+      ${nueva ? '' : '<button class="btn rojo press" id="r-borrar" style="margin-top:16px">Eliminar refacción</button>'}`,
+  });
+  if (nueva) setTimeout(() => $('r-nombre') && $('r-nombre').focus(), 380);
+  $('r-guardar').onclick = async () => {
+    const nombre = $('r-nombre').value.trim(); if (!nombre) { $('r-error').textContent = 'Escribe el nombre.'; return; }
+    const datos = { nombre, cantidad: Math.max(0, parseInt($('r-cant').value || '0', 10)), minimo: Math.max(0, parseInt($('r-min').value || '0', 10)), costo: num($('r-costo').value) };
+    if (!nueva) datos.id = r.id;
+    try { await Store.guardarRefaccion(datos); hoja.cerrar(); aviso(nueva ? 'Refacción agregada' : 'Guardado'); vibrar(10); cargarInventario(); }
+    catch (e) { $('r-error').textContent = 'No se pudo guardar: ' + (e.message || e); }
+  };
+  if (!nueva) $('r-borrar').onclick = async () => {
+    const b = $('r-borrar'); if (!b.dataset.seguro) { b.dataset.seguro = 1; b.textContent = '¿Seguro? Toca otra vez'; return; }
+    try { await Store.borrarRefaccion(r.id); hoja.cerrar(); aviso('Refacción eliminada'); cargarInventario(); } catch (e) { $('r-error').textContent = 'No se pudo eliminar'; }
+  };
+}
+
+// ---------- reportes ----------
+let periodo = '7d';
+const PERIODOS = { hoy: 'Hoy', '7d': '7 días', mes: 'Mes', anio: 'Año' };
+const CATEGORIAS = [
+  ['Pantalla', /pantalla|display|touch|mica|cristal|estrell/i], ['Centro de carga', /carga|no carga|puerto|pin/i], ['Batería', /bater|pila|descarga/i],
+  ['Equipo mojado', /moj|agua|humedad|liquido|líquido/i], ['Desbloqueo / liberación', /desbloq|liber|cuenta|icloud|frp|contraseña|patr[oó]n/i],
+  ['Software', /software|sistema|reinicia|lento|actualiz|virus/i], ['Bocina / micrófono', /bocina|micr|audio|sonido|auricular/i], ['Cámara', /c[aá]mara/i],
+];
+function categoria(o) { const t = (o.falla || '') + ' ' + (o.nota_cliente || ''); const c = CATEGORIAS.find(([, re]) => re.test(t)); return c ? c[0] : 'Otras'; }
+function rango(p) {
+  const fin = new Date(), ini = new Date(); ini.setHours(0, 0, 0, 0);
+  if (p === '7d') ini.setDate(ini.getDate() - 6);
+  if (p === 'mes') ini.setDate(1);
+  if (p === 'anio') { ini.setMonth(0, 1); }
+  return [ini, fin];
+}
+function pintarReporte() {
+  $('periodos').innerHTML = Object.entries(PERIODOS).map(([k, n]) => `<button class="${periodo === k ? 'activo' : ''}" data-p="${k}">${n}</button>`).join('');
+  $('periodos').querySelectorAll('button').forEach(b => b.onclick = () => { periodo = b.dataset.p; pintarReporte(); vibrar(5); });
+  const [ini, fin] = rango(periodo), en = f => f && new Date(f) >= ini && new Date(f) <= fin;
+  const entregados = ordenes.filter(o => o.estado === 'entregado' && en(o.entregado_en || (o.historial || []).filter(h => h.estado === 'entregado').pop()?.fecha));
+  const fechaEnt = o => o.entregado_en || (o.historial || []).filter(h => h.estado === 'entregado').pop()?.fecha;
+  const recibidos = ordenes.filter(o => en(o.creado));
+  const cobrado = entregados.reduce((s, o) => s + Number(o.costo || 0), 0);
+  const anticipos = recibidos.filter(o => o.estado !== 'entregado').reduce((s, o) => s + Number(o.anticipo || 0), 0);
+  const promedio = entregados.length ? cobrado / entregados.length : 0;
+  // barras
+  let cubetas = [];
+  if (periodo === 'anio') { for (let m = 0; m <= fin.getMonth(); m++) cubetas.push({ k: m, l: new Date(2000, m, 1).toLocaleDateString('es-MX', { month: 'short' }).replace('.', ''), v: 0 }); entregados.forEach(o => { const d = new Date(fechaEnt(o)); const c = cubetas[d.getMonth()]; if (c) c.v += Number(o.costo || 0); }); }
+  else if (periodo !== 'hoy') { const d = new Date(ini); while (d <= fin) { cubetas.push({ k: d.toDateString(), l: periodo === '7d' ? d.toLocaleDateString('es-MX', { weekday: 'short' }).replace('.', '') : String(d.getDate()), v: 0 }); d.setDate(d.getDate() + 1); }
+    entregados.forEach(o => { const c = cubetas.find(x => x.k === new Date(fechaEnt(o)).toDateString()); if (c) c.v += Number(o.costo || 0); }); }
+  const max = Math.max(1, ...cubetas.map(c => c.v));
+  const etiq = (c, i) => periodo === 'mes' && cubetas.length > 12 && i % 5 !== 0 && i !== cubetas.length - 1 ? '' : c.l;
+  // rankings
+  const contar = (lista, f) => { const m = {}; lista.forEach(o => { const k = f(o); if (k) m[k] = (m[k] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 5); };
+  const rk = (tit, filas) => filas.length ? `<h3 class="seccion-tit">${tit}</h3><div class="form-grupo ranking">${filas.map(([n, v]) => `<div class="campo"><div class="nm">${esc(n)}<div class="barra-h" style="width:${Math.round(v / filas[0][1] * 100)}%"></div></div><span class="vl">${esc(v)}</span></div>`).join('')}</div>` : '';
+  const porTec = {}; entregados.forEach(o => { const t = o.tecnico || 'Sin asignar'; porTec[t] = porTec[t] || { n: 0, $: 0 }; porTec[t].n++; porTec[t].$ += Number(o.costo || 0); });
+  $('reporte').innerHTML = `
+    <div class="metricas">
+      <div class="metrica grande"><div class="num">${esc(fmtDinero(cobrado))}</div><div class="lbl">Cobrado en equipos entregados</div></div>
+      <div class="metrica"><div class="num">${entregados.length}</div><div class="lbl">Entregados</div></div>
+      <div class="metrica"><div class="num">${recibidos.length}</div><div class="lbl">Recibidos</div></div>
+      <div class="metrica"><div class="num">${esc(fmtDinero(promedio).replace('.00', ''))}</div><div class="lbl">Promedio por equipo</div></div>
+      <div class="metrica"><div class="num">${esc(fmtDinero(anticipos).replace('.00', ''))}</div><div class="lbl">Anticipos de equipos en taller</div></div>
+    </div>
+    ${cubetas.length ? `<h3 class="seccion-tit">Cobrado por ${periodo === 'anio' ? 'mes' : 'día'}</h3>
+    <div class="barras">${cubetas.map((c, i) => `<div class="col" title="${esc(c.l)}: ${esc(fmtDinero(c.v))}"><div class="b ${c.v ? '' : 'cero'}" style="height:${c.v ? Math.max(4, c.v / max * 100) : 2}%"></div><small>${esc(etiq(c, i))}</small></div>`).join('')}</div>` : ''}
+    ${rk('Reparaciones más comunes', contar(recibidos, categoria))}
+    ${rk('Marcas que más llegan', contar(recibidos, o => { const m = (o.equipo || '').trim().split(/\s+/)[0]; if (!m) return ''; const l = m.toLowerCase(); return l === 'iphone' ? 'iPhone' : l === 'ipad' ? 'iPad' : l[0].toUpperCase() + l.slice(1); }))}
+    ${Object.keys(porTec).length ? `<h3 class="seccion-tit">Por técnico</h3><div class="form-grupo info">${Object.entries(porTec).sort((a, b) => b[1].$ - a[1].$).map(([t, x]) => `<div class="campo"><span>${esc(t)}</span><span>${x.n} equipo${x.n === 1 ? '' : 's'} · <b>${esc(fmtDinero(x.$))}</b></span></div>`).join('')}</div>` : ''}
+    ${!entregados.length && !recibidos.length ? `<div class="vacio"><div class="gr">📊</div>Todavía no hay movimientos en este periodo.</div>` : ''}`;
+}
+
+
+// ---------- ajustes: portada e íconos de la app ----------
+async function dibujarIcono(tam, recortar = true) {
+  try { await document.fonts.load('800 100px Montserrat'); } catch {}
+  const c = document.createElement('canvas'); c.width = c.height = tam; const x = c.getContext('2d');
+  x.fillStyle = '#232323';
+  if (recortar) { const r = tam * 0.22; x.beginPath(); x.moveTo(r, 0); x.arcTo(tam, 0, tam, tam, r); x.arcTo(tam, tam, 0, tam, r); x.arcTo(0, tam, 0, 0, r); x.arcTo(0, 0, tam, 0, r); x.fill(); }
+  else x.fillRect(0, 0, tam, tam);
+  const f = tam * (recortar ? 0.33 : 0.26);
+  x.font = `800 ${f}px Montserrat, "Arial Black", Arial, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+  x.fillStyle = '#e4651a'; x.fillText('JSR', tam / 2, tam / 2 - f * 0.08);
+  x.fillStyle = '#ffffff'; x.fillText('FIX', tam / 2, tam / 2 + f * 0.86);
+  return new Promise(ok => c.toBlob(ok, 'image/png'));
+}
+async function generarIconos() {
+  for (const [n, t, r] of [['icon-180.png', 180, false], ['icon-192.png', 192, true], ['icon-512.png', 512, true], ['icon-512-maskable.png', 512, false]])
+    await Store.subirPublico(await dibujarIcono(t, r), n);
+}
+async function revisarIconos() {
+  if (Store.modo !== 'supabase') return;
+  try { const r = await fetch(Store.urlPublica('icon-192.png'), { method: 'HEAD', cache: 'no-store' }); if (!r.ok) await generarIconos(); } catch { }
+}
+function ajustes() {
+  const url = Store.urlPublica('portada.jpg');
+  hoja.abrir({
+    titulo: 'Ajustes',
+    html: `
+      <h3 class="seccion-tit" style="margin-top:6px">Foto de portada</h3>
+      <div class="form-grupo" style="padding:12px">
+        <div style="aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:#232323;display:grid;place-items:center">
+          ${url ? `<img id="aj-img" src="${esc(url)}?v=${Date.now()}" alt="Portada actual" style="width:100%;height:100%;object-fit:cover" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'Sin foto todavía',style:'color:#aaa'}))">` : '<span style="color:#aaa">Disponible al conectar Supabase</span>'}
+        </div>
+        <label class="btn sec press" style="margin-top:12px;position:relative">📷 Elegir foto<input type="file" accept="image/*" id="aj-foto" style="position:absolute;inset:0;opacity:0"></label>
+      </div>
+      <p class="ayuda">Es la foto grande que ven tus clientes al entrar a la página.</p>
+      <h3 class="seccion-tit">App de los clientes</h3>
+      <div class="form-grupo info"><div class="campo"><span>Ícono</span><span><button class="nav-btn" id="aj-iconos" style="min-height:0;padding:0">Volver a generar</button></span></div></div>
+      <p class="ayuda">Es el ícono que aparece cuando el cliente guarda la página en su celular.</p>
+      <p class="error" id="aj-error"></p>
+      ${Store.modo === 'demo' ? '' : '<button class="btn rojo press" id="aj-salir" style="margin-top:12px">Cerrar sesión</button>'}`,
+  });
+  $('aj-foto').onchange = async ev => {
+    const f = ev.target.files[0]; if (!f) return;
+    $('aj-error').textContent = '';
+    try { aviso('Subiendo foto…'); const blob = await comprimirFoto(f, 1400, 0.78); const u = await Store.subirPublico(blob, 'portada.jpg'); ajustes(); aviso(u ? 'Portada actualizada' : 'Disponible al conectar Supabase'); vibrar(10); }
+    catch (e) { $('aj-error').textContent = 'No se pudo subir: ' + (e.message || e); }
+  };
+  $('aj-iconos').onclick = async () => { try { await generarIconos(); aviso('Ícono actualizado'); } catch (e) { $('aj-error').textContent = 'No se pudo generar el ícono: ' + (e.message || e); } };
+  if ($('aj-salir')) $('aj-salir').onclick = async () => { await Store.salir(); location.reload(); };
+}
+$('btn-ajustes').onclick = ajustes;
 
 // ---------- ejemplos (solo demo) ----------
 async function cargarEjemplos() {
@@ -483,11 +854,15 @@ async function cargarEjemplos() {
     ['María López', '2229876543', 'Samsung A54', 'No carga', 650, 0, 'listo'],
     ['Luis Hernández', '2225551234', 'Motorola G84', 'Batería se descarga rápido', 900, 300, 'recibido'],
     ['Ana Ruiz', '2224448821', 'Xiaomi Redmi 12', 'Se mojó', 700, 200, 'esperando_pieza'],
+    ['Carlos Díaz', '2221112233', 'iPhone 12', 'Cambio de pantalla', 2200, 1000, 'entregado'],
+    ['Sofía Ramos', '2223334455', 'Samsung A15', 'Centro de carga', 550, 0, 'entregado'],
   ];
   for (const [cliente, telefono, equipo, falla, costo, anticipo, estado] of ej) {
-    const o = await Store.crear({ cliente, telefono, equipo, falla, costo, anticipo });
+    const o = await Store.crear({ cliente, telefono, equipo, falla, costo, anticipo, tecnico: 'JavierSolis', garantia_dias: 30 });
     if (estado !== 'recibido') await Store.actualizar(o.id, { estado });
   }
+  for (const r of [['Pantalla iPhone 11', 2, 1, 950], ['Centro de carga tipo C', 6, 3, 120], ['Batería Samsung A54', 0, 1, 380], ['Mica de cristal', 25, 10, 25]])
+    await Store.guardarRefaccion({ nombre: r[0], cantidad: r[1], minimo: r[2], costo: r[3] });
   cargar();
 }
 
