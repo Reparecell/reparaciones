@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>¿Cómo va mi reparación?</title>
 <meta name="claude:search" content="Página para que el cliente de un taller de celulares consulte el estado de su reparación con su folio y los últimos dígitos de su celular, con anillo de avance, línea de tiempo e historial.">
-<link rel="stylesheet" href="admin.css?v=20261219e">
+<link rel="stylesheet" href="admin.css?v=20261219f">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icono.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="https://atwzxrvosajstmohjvsf.supabase.co/storage/v1/object/public/publico/icon-180.png">
@@ -13,9 +13,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Repara Cell">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<script src="config.js?v=20261219e"></script>
+<script src="config.js?v=20261219f"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=20261219e"></script>
+<script src="app.js?v=20261219f"></script>
 <style>
   .cli { max-width: 520px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 28px) 16px calc(env(safe-area-inset-bottom) + 40px); }
   .marca { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; }
@@ -64,7 +64,9 @@
   .estado { border-radius: var(--r-lg); padding: 20px; background: color-mix(in srgb, var(--c) 12%, var(--bg2)); }
   .estado .cab { display: flex; align-items: center; gap: 12px; }
   .estado .ic { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; flex: none; }
-  .estado .hola { color: var(--txt2); font-size: 15px; margin: 0; }
+  .estado .hola { color: var(--txt2); font-size: 15px; margin: 0; flex: 1; }
+  .estado .eq-foto { margin: -6px 0 -40px; flex: none; }
+  .estado .eq-foto img { width: 34px; height: 68px; object-fit: contain; }
   .estado h2 { font-size: 30px; line-height: 1.1; letter-spacing: -.022em; margin: 16px 0 6px; text-wrap: balance; }
   .estado p.desc { color: var(--txt2); margin: 0; font-size: 17px; max-width: 34ch; }
   .pista4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 20px; }
@@ -298,6 +300,18 @@ function garantiaHtml(o) {
     <div><b>${vig ? 'Garantía vigente' : 'Garantía vencida'}</b><small>${vig ? `Hasta el ${esc(f)} · quedan ${quedan} día${quedan === 1 ? '' : 's'}` : `Terminó el ${esc(f)}`}</small></div></div>`;
 }
 
+// ---------- imagen del modelo del equipo ----------
+let _modelos = null;
+async function ponerFotoEquipo(o) {
+  try {
+    if (!_modelos) _modelos = await Store.modelos();
+    const e = (o.equipo || '').toLowerCase();
+    const nom = m => (m.marca === 'Apple' || m.marca === 'Computadora' || m.modelo.toLowerCase().startsWith(m.marca.toLowerCase())) ? m.modelo : m.marca + ' ' + m.modelo;
+    const m = _modelos.filter(x => e.startsWith(nom(x).toLowerCase())).sort((a, b) => nom(b).length - nom(a).length)[0];
+    const el = $('eq-foto'); if (m && el) el.innerHTML = imagenModelo(m, 34);
+  } catch { }
+}
+
 // ---------- presupuesto ----------
 function htmlPresupuesto(o) {
   if (o.estado === 'entregado' || !o.presupuesto_estado) return '';
@@ -341,7 +355,7 @@ function mostrar(o, animar = true) {
 
   $('vista-resultado').innerHTML = `
     <div class="estado ${animar ? 'aparecer' : ''}" style="--c:${c}" role="status">
-      <div class="cab"><span class="ic">${icono(e.icono, 24)}</span>${o.nombre ? `<p class="hola">Hola, ${esc(o.nombre)}</p>` : ''}</div>
+      <div class="cab"><span class="ic">${icono(e.icono, 24)}</span>${o.nombre ? `<p class="hola">Hola, ${esc(o.nombre)}</p>` : ''}<span class="eq-foto" id="eq-foto"></span></div>
       <h2>${esc(e.nombre)}</h2>
       <p class="desc">${esc(e.desc)}</p>
       <div class="pista4 ${animar ? 'entra' : ''}" aria-hidden="true">${['Recibido', 'Revisión', 'Reparación', 'Listo'].map((t, k) => `
@@ -385,6 +399,7 @@ function mostrar(o, animar = true) {
   $('btn-otro').onclick = volver;
   conectarPresupuesto(o);
   pintarAvisos(o);
+  ponerFotoEquipo(o);
 }
 
 function volver() {

@@ -359,3 +359,31 @@ input[type=number] { -moz-appearance: textfield; }
 .resp-pres b { display: block; color: var(--txt); }
 .resp-pres small { display: block; color: var(--txt2); font-size: 14px; }
 .der .pill + .pill { margin-top: -1px; }
+
+/* ---- Selector de modelos ---- */
+.elegido { width: 100%; border: 0; background: none; text-align: left; gap: 12px; min-height: 64px; padding: 10px 14px; color: var(--txt); }
+.elegido .eq-img { width: 40px; display: grid; place-items: center; color: var(--marca-txt); flex: none; }
+.elegido .eq-txt { flex: 1; min-width: 0; }
+.elegido .eq-txt b { display: block; font-weight: 600; }
+.elegido .eq-txt small { display: block; color: var(--txt2); font-size: 13px; }
+.elegido > .icono { color: var(--txt3); }
+.selector { padding: 4px 14px 14px; border-top: .5px solid var(--sep); }
+.marcas { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -14px 10px; padding: 0 14px; }
+.marcas::-webkit-scrollbar { display: none; }
+.chip-marca { flex: none; border: 0; border-radius: 999px; padding: 6px 12px; background: var(--fill); font-size: 14px; font-weight: 500; }
+.chip-marca.activo { background: var(--txt); color: var(--bg2); }
+.modelos-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-height: 340px; overflow-y: auto; overscroll-behavior: contain; }
+.modelo-card { border: 0; background: var(--bg); border-radius: calc(var(--r) * .8); padding: 10px 6px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 116px; }
+.modelo-card .img { height: 64px; display: grid; place-items: center; }
+.modelo-card .img svg, .modelo-card .img img { max-height: 64px; width: auto; }
+.modelo-card .nm { font-size: 12px; font-weight: 500; text-align: center; line-height: 1.2; }
+.modelo-card.activo { box-shadow: inset 0 0 0 2px var(--marca-vivo); }
+.modelo-card.otro { color: var(--marca-txt); }
+.eq-cab { flex: none; display: grid; place-items: center; }
+.vista-modelo { display: grid; place-items: center; height: 120px; margin: 4px 0 12px; }
+.vista-modelo img { max-height: 110px; }
+.formas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.forma { border: 0; background: var(--bg2); border-radius: 12px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.forma span { height: 48px; display: grid; place-items: center; }
+.forma small { font-size: 10px; color: var(--txt2); text-align: center; line-height: 1.15; }
+.forma.activo { box-shadow: inset 0 0 0 2px var(--marca-vivo); }
