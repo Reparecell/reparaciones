@@ -1,4 +1,106 @@
 // ===== Panel del taller (parte 2: presupuesto, fotos, firma, entrega, inventario, reportes, ajustes) =====
+
+// ---------- catálogo de modelos ----------
+let MODELOS = [];
+async function cargarModelos() { try { MODELOS = await Store.modelos(); } catch { MODELOS = []; } return MODELOS; }
+cargarModelos();
+const nombreModelo = m => (m.marca === 'Apple' || m.marca === 'Computadora' || m.modelo.toLowerCase().startsWith(m.marca.toLowerCase())) ? m.modelo : `${m.marca} ${m.modelo}`;
+function modeloDe(o) {
+  if (o.modelo_id) { const m = MODELOS.find(x => x.id === o.modelo_id); if (m) return m; }
+  const e = (o.equipo || '').toLowerCase();
+  return MODELOS.filter(m => e.startsWith(nombreModelo(m).toLowerCase())).sort((a, b) => nombreModelo(b).length - nombreModelo(a).length)[0] || null;
+}
+// Selector: marcas arriba, búsqueda y cuadrícula de modelos con su imagen
+function selectorModelos(cont, alElegir) {
+  let abierto = true, marca = 'Todas', busca = '', elegido = null;
+  const pintar = () => {
+    if (!abierto) { cont.innerHTML = ''; return; }
+    if (!MODELOS.length) { cont.innerHTML = '<p class="ayuda" style="margin:12px 14px">Cargando modelos…</p>'; cargarModelos().then(() => MODELOS.length && pintar()); return; }
+    const marcas = ['Todas', ...new Set(MODELOS.map(m => m.marca))];
+    const t = busca.toLowerCase();
+    const lista = MODELOS.filter(m => (marca === 'Todas' || m.marca === marca) && (!t || nombreModelo(m).toLowerCase().includes(t) || m.marca.toLowerCase().includes(t)));
+    cont.innerHTML = `<div class="selector">
+      <div class="buscar" style="margin:0 0 10px"><svg class="lupa" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input id="sel-buscar" type="search" placeholder="Buscar modelo" value="${esc(busca)}" autocomplete="off"></div>
+      <div class="marcas">${marcas.map(x => `<button type="button" class="chip-marca ${x === marca ? 'activo' : ''}" data-marca="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+      <div class="modelos-grid">${lista.map(m => `<button type="button" class="modelo-card press ${elegido && elegido.id === m.id ? 'activo' : ''}" data-id="${esc(m.id)}"><span class="img">${imagenModelo(m, 30)}</span><span class="nm">${esc(marca === 'Todas' && m.marca !== 'Apple' && m.marca !== 'Computadora' ? nombreModelo(m) : m.modelo)}</span></button>`).join('')}
+        <button type="button" class="modelo-card otro press" data-otro="1"><span class="img">${icono('mas', 26)}</span><span class="nm">Otro modelo</span></button></div>
+    </div>`;
+    const inp = cont.querySelector('#sel-buscar');
+    inp.oninput = e => { busca = e.target.value; const pos = e.target.selectionStart; pintar(); const n = cont.querySelector('#sel-buscar'); n.focus(); n.setSelectionRange(pos, pos); };
+    cont.querySelectorAll('[data-marca]').forEach(b => b.onclick = () => { marca = b.dataset.marca; pintar(); });
+    cont.querySelectorAll('[data-id]').forEach(b => b.onclick = () => { elegido = MODELOS.find(m => m.id === b.dataset.id); abierto = false; pintar(); vibrar(8); alElegir(elegido); });
+    cont.querySelector('[data-otro]').onclick = () => { elegido = null; abierto = false; pintar(); const e = $('n-equipo'); if (e) { e.value = ''; e.focus(); } };
+  };
+  pintar();
+  return { alternar() { abierto = !abierto; pintar(); }, limpiar() { elegido = null; }, elegido: () => elegido };
+}
+
+// Ajustes → catálogo
+function catalogo() {
+  let busca = '';
+  const render = () => {
+    const t = busca.toLowerCase(), marcas = [...new Set(MODELOS.map(m => m.marca))];
+    hoja.abrir({
+      titulo: 'Catálogo de equipos', izquierda: 'Listo',
+      derecha: `<button class="nav-btn" id="c-nuevo" aria-label="Agregar modelo">${icono('mas', 22)}</button>`,
+      html: `<div class="buscar" style="margin-top:6px"><svg class="lupa" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input id="c-buscar" type="search" placeholder="Buscar modelo" value="${esc(busca)}" autocomplete="off"></div>
+        <p class="ayuda" style="margin-top:0">Toca un modelo para cambiar su forma, color o subirle una foto propia.</p>
+        ${marcas.map(mc => { const l = MODELOS.filter(m => m.marca === mc && (!t || (mc + ' ' + m.modelo).toLowerCase().includes(t))); return l.length ? `<h3 class="seccion-tit">${esc(mc)} · ${l.length}</h3><div class="grupo">${l.map(m => `<button class="fila" data-id="${esc(m.id)}" style="grid-template-columns:36px minmax(0,1fr) auto"><span style="display:grid;place-items:center">${imagenModelo(m, 18)}</span><span class="t1">${esc(m.modelo)}</span><span style="color:var(--txt3)">${icono('flecha', 16)}</span></button>`).join('')}</div>` : ''; }).join('')}`,
+    });
+    const b = $('c-buscar'); b.oninput = e => { busca = e.target.value; const p = e.target.selectionStart; render(); const n = $('c-buscar'); n.focus(); n.setSelectionRange(p, p); };
+    $('c-nuevo').onclick = () => editarModelo(null, render);
+    $('sheet-cuerpo').querySelectorAll('[data-id]').forEach(f => f.onclick = () => editarModelo(MODELOS.find(m => m.id === f.dataset.id), render));
+  };
+  if (!MODELOS.length) cargarModelos().then(render); else render();
+}
+const FORMAS = [['iphone-pro', 'iPhone Pro (3 cámaras)'], ['iphone-diag', 'iPhone 13–15 (2 en diagonal)'], ['iphone-cuadro', 'iPhone 11–12 (2 verticales)'], ['iphone-16', 'iPhone 16 (cápsula)'], ['iphone-vert', 'iPhone X / XS / 8 Plus'], ['iphone-uno', 'Una cámara'],
+  ['samsung-a', 'Samsung A (3 círculos)'], ['samsung-s', 'Samsung S (3 grandes)'], ['moto-cuadro', 'Módulo cuadrado'], ['xiaomi', 'Módulo vertical'], ['isla', 'Isla redonda'], ['generico', 'Dos cámaras'], ['tablet', 'Tablet'], ['laptop', 'Computadora']];
+function editarModelo(m, volver) {
+  const nuevo = !m; m = m ? { ...m } : { marca: '', modelo: '', forma: 'generico', color: '#2c2c2e', tipo: 'celular', orden: 200 };
+  const vista = () => { const p = $('m-vista'); if (p) p.innerHTML = imagenModelo({ ...m, imagen: m.imagen }, 46); };
+  hoja.abrir({
+    titulo: nuevo ? 'Nuevo modelo' : 'Modelo',
+    derecha: `<button class="nav-btn" id="m-guardar" style="font-weight:600">Guardar</button>`,
+    onCerrar: null,
+    html: `<button class="nav-btn" id="m-volver" style="padding:0;min-height:36px">${icono('flecha', 16).replace('m9 18 6-6-6-6', 'm15 18-6-6 6-6')} Catálogo</button>
+      <div class="vista-modelo" id="m-vista"></div>
+      <div class="form-grupo">
+        <div class="campo"><label for="m-marca">Marca</label><input id="m-marca" list="m-marcas" value="${esc(m.marca)}" placeholder="Samsung" autocomplete="off"><datalist id="m-marcas">${[...new Set(MODELOS.map(x => x.marca))].map(x => `<option value="${esc(x)}">`).join('')}</datalist></div>
+        <div class="campo"><label for="m-modelo">Modelo</label><input id="m-modelo" value="${esc(m.modelo)}" placeholder="Galaxy A16" autocomplete="off"></div>
+        <div class="campo"><label for="m-color">Color</label><input id="m-color" type="color" value="${esc(m.color)}" style="max-width:60px;height:32px;padding:0"></div>
+      </div>
+      <h3 class="seccion-tit">Forma de las cámaras</h3>
+      <div class="formas">${FORMAS.map(([f, n]) => `<button type="button" class="forma press ${m.forma === f ? 'activo' : ''}" data-forma="${f}" title="${esc(n)}"><span>${dispositivoSVG({ forma: f, color: m.color, tipo: f === 'tablet' ? 'tablet' : f === 'laptop' ? 'laptop' : 'celular' }, 22)}</span><small>${esc(n)}</small></button>`).join('')}</div>
+      <h3 class="seccion-tit">Foto propia (opcional)</h3>
+      <div class="form-grupo" style="padding:12px"><label class="btn sec press" style="position:relative">${icono('camara')} ${m.imagen ? 'Cambiar foto' : 'Subir foto'}<input type="file" accept="image/*" id="m-foto" style="position:absolute;inset:0;opacity:0"></label>
+      ${m.imagen ? '<button class="btn rojo press" id="m-quitar-foto" style="margin-top:8px">Usar el dibujo</button>' : ''}</div>
+      <p class="ayuda">Si subes una foto, se usa en lugar del dibujo. Mejor con fondo blanco o transparente.</p>
+      <p class="error" id="m-error"></p>
+      ${nuevo ? '' : '<button class="btn rojo press" id="m-borrar" style="margin-top:8px">Eliminar del catálogo</button>'}`,
+  });
+  vista();
+  $('m-volver').onclick = () => volver();
+  $('m-color').oninput = e => { m.color = e.target.value; vista(); $('sheet-cuerpo').querySelectorAll('[data-forma]').forEach(b => b.querySelector('span').innerHTML = dispositivoSVG({ forma: b.dataset.forma, color: m.color, tipo: b.dataset.forma === 'tablet' ? 'tablet' : b.dataset.forma === 'laptop' ? 'laptop' : 'celular' }, 22)); };
+  $('sheet-cuerpo').querySelectorAll('[data-forma]').forEach(b => b.onclick = () => { m.forma = b.dataset.forma; m.tipo = m.forma === 'tablet' ? 'tablet' : m.forma === 'laptop' ? 'laptop' : 'celular'; $('sheet-cuerpo').querySelectorAll('[data-forma]').forEach(x => x.classList.toggle('activo', x === b)); vista(); });
+  $('m-foto').onchange = async ev => {
+    const f = ev.target.files[0]; if (!f) return;
+    if (Store.modo !== 'supabase') { $('m-error').textContent = 'Disponible cuando el panel está conectado a la base de datos.'; return; }
+    try { aviso('Subiendo foto…'); const ruta = `modelos/${Date.now()}.png`; await Store.subirPublico(await logoPNG(f, 500), ruta); m.imagen = ruta; vista(); aviso('Foto lista, toca Guardar'); }
+    catch (e) { $('m-error').textContent = 'No se pudo subir: ' + (e.message || e); }
+  };
+  if ($('m-quitar-foto')) $('m-quitar-foto').onclick = () => { m.imagen = null; vista(); $('m-quitar-foto').remove(); };
+  $('m-guardar').onclick = async () => {
+    m.marca = $('m-marca').value.trim(); m.modelo = $('m-modelo').value.trim();
+    if (!m.marca || !m.modelo) { $('m-error').textContent = 'Escribe la marca y el modelo.'; return; }
+    try { const datos = { marca: m.marca, modelo: m.modelo, forma: m.forma, color: m.color, tipo: m.tipo, imagen: m.imagen || null }; if (!nuevo) datos.id = m.id; else datos.orden = 200; await Store.guardarModelo(datos); await cargarModelos(); aviso('Modelo guardado'); volver(); }
+    catch (e) { $('m-error').textContent = 'No se pudo guardar: ' + (String(e.message || e).includes('duplicate') ? 'ese modelo ya existe.' : (e.message || e)); }
+  };
+  if ($('m-borrar')) $('m-borrar').onclick = async () => {
+    const b = $('m-borrar'); if (!b.dataset.seguro) { b.dataset.seguro = 1; b.textContent = '¿Seguro? Toca otra vez'; return; }
+    try { await Store.borrarModelo(m.id); await cargarModelos(); aviso('Modelo eliminado'); volver(); } catch (e) { $('m-error').textContent = 'No se pudo eliminar: ' + (e.message || e); }
+  };
+}
+
 // ---------- presupuesto que el cliente acepta desde su celular ----------
 function htmlPresupuesto(o) {
   const e = o.presupuesto_estado;
@@ -396,6 +498,8 @@ function ajustes() {
         ${LOGO.url ? '<button class="btn rojo press" id="aj-quitar-logo" style="margin-top:8px">Quitar logo</button>' : ''}
       </div>
       <p class="ayuda">Aparece en el panel, en los tickets, en la página de tus clientes y en el ícono de su app. De preferencia PNG con fondo transparente.</p>
+      <h3 class="seccion-tit">Equipos</h3>
+      <div class="grupo"><button class="fila" id="aj-catalogo" style="grid-template-columns:28px minmax(0,1fr) auto"><span style="color:var(--marca-txt)">${icono('celular', 22)}</span><span><div class="t1">Catálogo de modelos</div><div class="t2">${MODELOS.length} modelos · marcas, imágenes y colores</div></span><span style="color:var(--txt3)">${icono('flecha', 16)}</span></button></div>
       <h3 class="seccion-tit">Foto de portada</h3>
       <div class="form-grupo" style="padding:12px">
         <div style="aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:#232323;display:grid;place-items:center">
@@ -433,6 +537,7 @@ function ajustes() {
     try { await Store.borrarPublico('logo.png'); LOGO.url = null; await generarIconos(); location.reload(); }
     catch (e) { $('aj-error').textContent = 'No se pudo quitar: ' + (e.message || e); }
   };
+  $('aj-catalogo').onclick = catalogo;
   $('aj-iconos').onclick = async () => { try { await generarIconos(); aviso('Ícono actualizado'); } catch (e) { $('aj-error').textContent = 'No se pudo generar el ícono: ' + (e.message || e); } };
   if ($('aj-salir')) $('aj-salir').onclick = async () => { await Store.salir(); location.reload(); };
 }
