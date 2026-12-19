@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>¿Cómo va mi reparación?</title>
 <meta name="claude:search" content="Página para que el cliente de un taller de celulares consulte el estado de su reparación con su folio y los últimos dígitos de su celular, con anillo de avance, línea de tiempo e historial.">
-<link rel="stylesheet" href="admin.css?v=20261219d">
+<link rel="stylesheet" href="admin.css?v=20261219e">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icono.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="https://atwzxrvosajstmohjvsf.supabase.co/storage/v1/object/public/publico/icon-180.png">
@@ -13,9 +13,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Repara Cell">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<script src="config.js?v=20261219d"></script>
+<script src="config.js?v=20261219e"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=20261219d"></script>
+<script src="app.js?v=20261219e"></script>
 <style>
   .cli { max-width: 520px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 28px) 16px calc(env(safe-area-inset-bottom) + 40px); }
   .marca { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; }
@@ -103,6 +103,15 @@
   @keyframes aparecer { from { opacity: 0; transform: translateY(12px); } }
   .sacudir { animation: sacudir .4s; }
   @keyframes sacudir { 20%,60% { transform: translateX(-8px) } 40%,80% { transform: translateX(8px) } }
+  .presupuesto { background: var(--bg2); border-radius: var(--r-lg); padding: 20px; margin-top: 16px; box-shadow: inset 0 0 0 2px var(--marca-vivo); }
+  .presupuesto small.et { display: block; font-size: 13px; font-weight: 600; color: var(--marca-txt); }
+  .presupuesto .monto { font-size: 40px; font-weight: 700; letter-spacing: -.025em; font-variant-numeric: tabular-nums; line-height: 1.1; margin: 4px 0; }
+  .presupuesto p { color: var(--txt2); margin: 0 0 16px; }
+  .presupuesto .dos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .presupuesto .btn.sec { color: var(--txt); }
+  .respondido { display: flex; gap: 12px; align-items: center; background: var(--bg2); border-radius: var(--r); padding: 14px 16px; margin-top: 16px; }
+  .respondido .ic { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; color: #fff; }
+  .respondido b { display: block; } .respondido small { color: var(--txt2); font-size: 14px; }
   .error-caja { background: color-mix(in srgb, var(--rojo) 12%, transparent); color: var(--rojo); border-radius: var(--r); padding: 12px 14px; font-size: 15px; margin-top: 12px; }
 </style>
 </head>
@@ -289,6 +298,39 @@ function garantiaHtml(o) {
     <div><b>${vig ? 'Garantía vigente' : 'Garantía vencida'}</b><small>${vig ? `Hasta el ${esc(f)} · quedan ${quedan} día${quedan === 1 ? '' : 's'}` : `Terminó el ${esc(f)}`}</small></div></div>`;
 }
 
+// ---------- presupuesto ----------
+function htmlPresupuesto(o) {
+  if (o.estado === 'entregado' || !o.presupuesto_estado) return '';
+  const m = esc(fmtDinero(o.presupuesto_monto));
+  if (o.presupuesto_estado === 'pendiente') return `<section class="presupuesto aparecer" id="presupuesto">
+      <small class="et">Presupuesto de reparación</small>
+      <div class="monto">${m}</div>
+      <p>${o.presupuesto_nota ? esc(o.presupuesto_nota) + '. ' : ''}¿Quieres que lo reparemos?</p>
+      <div class="dos"><button class="btn sec press" id="pr-no">No, gracias</button><button class="btn verde press" id="pr-si">Aceptar</button></div>
+      <p class="error-caja" id="pr-error" hidden></p>
+    </section>`;
+  const ok = o.presupuesto_estado === 'aceptado';
+  return `<div class="respondido"><span class="ic" style="background:${ok ? 'var(--verde)' : 'var(--gris)'}">${icono(ok ? 'entregado' : 'campanaNo', 20)}</span>
+    <div><b>${ok ? 'Aceptaste el presupuesto de ' + m : 'Rechazaste el presupuesto'}</b><small>${ok ? 'Ya estamos trabajando en tu equipo.' : 'El taller se pondrá en contacto contigo.'}</small></div></div>`;
+}
+function conectarPresupuesto(o) {
+  if (!$('pr-si')) return;
+  const responder = async acepta => {
+    $('pr-si').disabled = $('pr-no').disabled = true;
+    try {
+      const r = await Store.responderPresupuesto(o.folio, o.token, acepta);
+      if (r === 'no_encontrado') throw new Error('no');
+      try { navigator.vibrate && navigator.vibrate(acepta ? [15, 60, 15] : 20); } catch {}
+      const n = await Store.consultar(o.folio, '', o.token); if (n) mostrar(n, false);
+    } catch { $('pr-error').hidden = false; $('pr-error').textContent = 'No se pudo enviar tu respuesta. Intenta de nuevo.'; $('pr-si').disabled = $('pr-no').disabled = false; }
+  };
+  $('pr-si').onclick = () => responder(true);
+  $('pr-no').onclick = () => {
+    const b = $('pr-no'); if (!b.dataset.seguro) { b.dataset.seguro = 1; b.textContent = '¿Seguro? Toca otra vez'; return; }
+    responder(false);
+  };
+}
+
 // ---------- pintar resultado ----------
 function mostrar(o, animar = true) {
   actual = o;
@@ -306,6 +348,8 @@ function mostrar(o, animar = true) {
         <div class="${k <= nivel ? 'on' : ''}"><div class="tramo">${k <= nivel ? `<i style="animation-delay:${180 + k * 70}ms"></i>` : ''}</div><small>${t}</small></div>`).join('')}</div>
       <div class="equipo-linea">${icono('celular', 16)}<b>${esc(o.equipo)}</b> · <span class="folio">${esc(o.folio)}</span></div>
     </div>
+
+    ${htmlPresupuesto(o)}
 
     <section class="avisos ${animar ? 'aparecer' : ''}" id="avisos" hidden></section>
 
@@ -339,6 +383,7 @@ function mostrar(o, animar = true) {
   $('vista-form').hidden = true; $('vista-resultado').hidden = false;
   if (animar) scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
   $('btn-otro').onclick = volver;
+  conectarPresupuesto(o);
   pintarAvisos(o);
 }
 
@@ -358,7 +403,7 @@ async function consultar(folio, tel, token, silencioso) {
       const antes = actual && actual.estado;
       recordar(o, o.token ? { token: o.token } : token ? { token } : { tel: soloDigitos(tel).slice(-4) });
       if (o.token && !silencioso) history.replaceState(null, '', location.pathname + '?f=' + encodeURIComponent(o.folio) + '&t=' + encodeURIComponent(o.token));
-      if (!silencioso || antes !== o.estado || (actual && actual.nota_cliente !== o.nota_cliente)) mostrar(o, !silencioso || antes !== o.estado);
+      if (!silencioso || antes !== o.estado || (actual && (actual.nota_cliente !== o.nota_cliente || actual.presupuesto_estado !== o.presupuesto_estado || actual.presupuesto_monto !== o.presupuesto_monto))) mostrar(o, !silencioso || antes !== o.estado);
       else if ($('actualizado')) $('actualizado').textContent = 'Actualizado ' + fmtFecha(o.actualizado) + ' · se revisa solo cada minuto';
       if (!silencioso) {
         clearInterval(timer);
