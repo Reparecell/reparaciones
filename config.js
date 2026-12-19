@@ -9,4 +9,5 @@ const CONFIG = {
   URL_PUBLICA: 'https://reparecell.github.io/reparaciones/',           // ej. 'https://tuusuario.github.io/reparaciones/' (para que el QR apunte bien)
   SUPABASE_URL: 'https://atwzxrvosajstmohjvsf.supabase.co',          // ej. 'https://xxxx.supabase.co'
   SUPABASE_ANON_KEY: 'sb_publishable_sTVo-IOfJ0f1zaanBSLDcw_JVZvlobb',     // la "anon / publishable key" de Supabase
+  VAPID_PUBLICA: 'BDKKmwiyJa1emvURwb7r4OFde2HNDfbluvin0d1VbSGKK-Bt7MyGKLarcudKmyMCX8M4vcD_FtZ1b9jBoWUWoNo', // llave pública para notificaciones
 };
