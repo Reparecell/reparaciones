@@ -57,7 +57,7 @@
     <section class="resumen" id="resumen"></section>
     <nav class="segmentos" id="segmentos"></nav>
     <p class="error" id="error-lista"></p>
-    <section id="lista"><div class="vacio">Cargando…</div></section>
+    <section id="lista"><div class="esqueleto" aria-label="Cargando"><div><i class="c"></i><i></i></div><div><i class="c"></i><i></i></div><div><i class="c"></i><i></i></div></div></section>
    </section>
 
    <section id="tab-inventario" hidden>
@@ -68,7 +68,7 @@
       <input id="buscar-inv" type="search" placeholder="Buscar refacción" autocomplete="off">
     </div>
     <p class="error" id="error-inv"></p>
-    <section id="lista-inv"><div class="vacio">Cargando…</div></section>
+    <section id="lista-inv"><div class="esqueleto" aria-label="Cargando"><div><i class="c"></i><i></i></div><div><i class="c"></i><i></i></div></div></section>
    </section>
 
    <section id="tab-reportes" hidden>
@@ -79,7 +79,7 @@
    </section>
   </main>
 
-  <button class="fab press" id="btn-nueva"><span style="font-size:22px;line-height:1">＋</span> <span id="fab-txt">Registrar equipo</span></button>
+  <button class="fab press" id="btn-nueva"><span id="fab-ic"></span><span id="fab-txt">Registrar equipo</span></button>
 
   <nav class="tabbar" aria-label="Secciones">
     <button class="tab activo press" data-tab="ordenes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>Órdenes</button>
@@ -116,6 +116,7 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let ordenes = [], filtro = 'taller', texto = '', abierta = null, tab = 'ordenes';
 
 document.querySelectorAll('.negocio').forEach(el => el.textContent = CONFIG.NOMBRE_NEGOCIO);
+$('fab-ic').outerHTML = icono('mas', 20);
 cargarLogo();
 if (Store.modo === 'demo') { $('banner').hidden = false; }
 
@@ -268,14 +269,14 @@ function pintarResumen() {
   const activos = ordenes.filter(FILTROS.taller.f);
   const porCobrar = activos.reduce((s, o) => s + resta(o), 0);
   const tiles = [
-    ['taller', '🔧', 'var(--marca)', activos.length, 'En taller'],
-    ['listo', '✓', 'var(--verde)', ordenes.filter(FILTROS.listo.f).length, 'Para recoger'],
-    ['atrasados', '!', 'var(--naranja)', ordenes.filter(FILTROS.atrasados.f).length, 'Más de 7 días'],
-    [null, '$', 'var(--indigo)', fmtDinero(porCobrar).replace('.00', ''), 'Por cobrar'],
+    ['taller', 'llave', 'var(--marca-vivo)', activos.length, 'En taller'],
+    ['listo', 'listo', 'var(--verde)', ordenes.filter(FILTROS.listo.f).length, 'Para recoger'],
+    ['atrasados', 'reloj', 'var(--naranja)', ordenes.filter(FILTROS.atrasados.f).length, 'Más de 7 días'],
+    [null, 'cartera', 'var(--indigo)', fmtDinero(porCobrar).replace('.00', ''), 'Por cobrar'],
   ];
   $('resumen').innerHTML = tiles.map(([f, ic, c, n, l]) => `
     <button class="tile press ${f && filtro === f ? 'activo' : ''}" ${f ? `data-f="${f}"` : 'disabled style="cursor:default"'}>
-      <span class="ic" style="background:${c}">${ic}</span><span class="num">${esc(n)}</span><span class="lbl">${esc(l)}</span>
+      <span class="ic" style="--c:${c}">${icono(ic, 22)}</span><span class="num">${esc(n)}</span><span class="lbl">${esc(l)}</span>
     </button>`).join('');
   $('resumen').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filtro = b.dataset.f; pintar(); });
 }
@@ -302,11 +303,11 @@ function pintar() {
     [o.folio, o.cliente, o.equipo, o.falla].some(v => String(v || '').toLowerCase().includes(t)) ||
     (td.length >= 3 && soloDigitos(o.telefono).includes(td))));
   if (!ordenes.length) {
-    $('lista').innerHTML = `<div class="vacio"><div class="gr">📱</div><b>Aún no hay equipos</b><br>Toca “Registrar equipo” cuando llegue el primero.${Store.modo === 'demo' ? '<br><br><button class="btn sec press" id="btn-ej" style="max-width:240px;margin:0 auto">Cargar ejemplos</button>' : ''}</div>`;
+    $('lista').innerHTML = `<div class="vacio"><div class="gr">${icono('celular', 26)}</div><b>Aún no hay equipos</b><br>Toca “Registrar equipo” cuando llegue el primero.${Store.modo === 'demo' ? '<br><br><button class="btn sec press" id="btn-ej" style="max-width:240px;margin:0 auto">Cargar ejemplos</button>' : ''}</div>`;
     if ($('btn-ej')) $('btn-ej').onclick = cargarEjemplos;
     return;
   }
-  if (!vis.length) { $('lista').innerHTML = `<div class="vacio"><div class="gr">🔍</div>${texto ? 'Sin resultados para “' + esc(texto) + '”' : 'No hay equipos aquí'}</div>`; return; }
+  if (!vis.length) { $('lista').innerHTML = `<div class="vacio"><div class="gr">${icono('buscar', 26)}</div>${texto ? 'Sin resultados para “' + esc(texto) + '”' : 'No hay equipos aquí'}</div>`; return; }
   const agrupar = !texto && (filtro === 'taller' || filtro === 'todos');
   if (agrupar) {
     $('lista').innerHTML = ORDEN_SECCION.map(e => {
@@ -346,9 +347,9 @@ function detalle(id) {
       <div class="estados">${ESTADOS.map(e => `<button class="est press ${o.estado === e.id ? 'activo' : ''}" style="--c:${COLOR[e.id]}" data-e="${e.id}"><span class="p" style="background:${COLOR[e.id]}"></span>${esc(CORTO[e.id])}</button>`).join('')}</div>
 
       <div class="btn-fila">
-        <a class="accion press" href="tel:${esc(o.telefono)}"><span class="ic">📞</span>Llamar</a>
-        <a class="accion press" id="d-wa" target="_blank" rel="noopener"><span class="ic">💬</span>WhatsApp</a>
-        <button class="accion press" id="d-ticket"><span class="ic">🧾</span>Ticket / QR</button>
+        <a class="accion press" href="tel:${esc(o.telefono)}">${icono('telefono')}Llamar</a>
+        <a class="accion press" id="d-wa" target="_blank" rel="noopener">${icono('mensaje')}WhatsApp</a>
+        <button class="accion press" id="d-ticket">${icono('ticket')}Ticket / QR</button>
       </div>
 
       <h3 class="seccion-tit">Para el cliente</h3>
@@ -368,7 +369,7 @@ function detalle(id) {
 
       <h3 class="seccion-tit">Fotos del equipo</h3>
       <div class="form-grupo"><div class="fotos" id="d-fotos">${(o.fotos || []).map(r => `<button class="foto" data-ruta="${esc(r)}"><img alt="Foto del equipo"></button>`).join('')}
-        <label class="foto agregar" aria-label="Agregar fotos">＋<input type="file" accept="image/*" capture="environment" multiple id="d-mas-fotos"></label></div></div>
+        <label class="foto agregar" aria-label="Agregar fotos">${icono('camara', 26)}<input type="file" accept="image/*" capture="environment" multiple id="d-mas-fotos"></label></div></div>
 
       ${o.firma_recibe || o.firma_entrega ? `<h3 class="seccion-tit">Firmas del cliente</h3>
       <div class="form-grupo"><div class="fotos" style="grid-template-columns:1fr 1fr">
@@ -424,7 +425,7 @@ async function cambiarEstado(o, nuevo) {
     reemplazar(n); vibrar(12);
     detalle(n.id);
     aviso(`${o.equipo}: ${CORTO[nuevo]}`, async () => { try { const r = await Store.actualizar(o.id, { estado: anterior }); reemplazar(r); if (hoja.abierta && abierta === o.id) detalle(o.id); } catch {} });
-    if (nuevo === 'listo') setTimeout(() => aviso('Avísale al cliente por WhatsApp 💬'), 5200);
+    if (nuevo === 'listo') setTimeout(() => aviso('Avísale al cliente por WhatsApp'), 5200);
   } catch (e) { const el = $('d-error'); if (el) el.textContent = 'No se pudo cambiar: ' + (e.message || e); }
 }
 
@@ -474,9 +475,9 @@ function ticket(o) {
         </div>
       </div>
       <div class="btn-fila" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-        <a class="accion press" id="t-wa" target="_blank" rel="noopener"><span class="ic">💬</span>WhatsApp</a>
-        <button class="accion press" id="t-imprimir"><span class="ic">🖨️</span>Imprimir</button>
-        <button class="accion press" id="t-copiar"><span class="ic">🔗</span>Copiar link</button>
+        <a class="accion press" id="t-wa" target="_blank" rel="noopener">${icono('mensaje')}WhatsApp</a>
+        <button class="accion press" id="t-imprimir">${icono('impresora')}Imprimir</button>
+        <button class="accion press" id="t-copiar">${icono('enlace')}Copiar link</button>
       </div>
       <button class="btn sec press" id="t-detalle">Ver la orden</button>`,
   });
@@ -507,7 +508,7 @@ $('btn-nueva').onclick = () => {
         <div class="campo col"><label for="n-falla">Falla que reporta</label><textarea id="n-falla" placeholder="Pantalla estrellada, no da touch"></textarea></div>
       </div>
       <h3 class="seccion-tit">Fotos de cómo llega</h3>
-      <div class="form-grupo"><div class="fotos" id="n-fotos"><label class="foto agregar" aria-label="Tomar fotos">＋<input type="file" accept="image/*" capture="environment" multiple id="n-input-fotos"></label></div></div>
+      <div class="form-grupo"><div class="fotos" id="n-fotos"><label class="foto agregar" aria-label="Tomar fotos">${icono('camara', 26)}<input type="file" accept="image/*" capture="environment" multiple id="n-input-fotos"></label></div></div>
       <p class="ayuda">Toma fotos de rayones, golpes o pantalla rota. Sirven como prueba si hay algún reclamo.</p>
       <h3 class="seccion-tit">Taller</h3>
       <div class="form-grupo">
@@ -689,7 +690,7 @@ function pintarInventario() {
   $('inv-sub').innerHTML = refacciones.length ? `${refacciones.length} refacciones${bajos.length ? ` · <span class="bajo">${bajos.length} por acabarse</span>` : ''}` : 'Refacciones del taller';
   const t = textoInv.toLowerCase();
   const vis = refacciones.filter(r => !t || r.nombre.toLowerCase().includes(t)).sort((a, b) => (a.cantidad <= a.minimo ? 0 : 1) - (b.cantidad <= b.minimo ? 0 : 1) || a.nombre.localeCompare(b.nombre));
-  if (!refacciones.length) { $('lista-inv').innerHTML = `<div class="vacio"><div class="gr">📦</div><b>Sin refacciones todavía</b><br>Agrega pantallas, centros de carga, baterías… y te aviso cuando se estén acabando.</div>`; return; }
+  if (!refacciones.length) { $('lista-inv').innerHTML = `<div class="vacio"><div class="gr">${icono('paquete', 26)}</div><b>Sin refacciones todavía</b><br>Agrega pantallas, centros de carga, baterías… y te aviso cuando se estén acabando.</div>`; return; }
   if (!vis.length) { $('lista-inv').innerHTML = `<div class="vacio">Sin resultados para “${esc(textoInv)}”</div>`; return; }
   $('lista-inv').innerHTML = `<div class="grupo" style="margin-top:8px">${vis.map(r => `
     <div class="fila inv" data-id="${esc(r.id)}">
@@ -778,20 +779,20 @@ function pintarReporte() {
   const contar = (lista, f) => { const m = {}; lista.forEach(o => { const k = f(o); if (k) m[k] = (m[k] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 5); };
   const rk = (tit, filas) => filas.length ? `<h3 class="seccion-tit">${tit}</h3><div class="form-grupo ranking">${filas.map(([n, v]) => `<div class="campo"><div class="nm">${esc(n)}<div class="barra-h" style="width:${Math.round(v / filas[0][1] * 100)}%"></div></div><span class="vl">${esc(v)}</span></div>`).join('')}</div>` : '';
   const porTec = {}; entregados.forEach(o => { const t = o.tecnico || 'Sin asignar'; porTec[t] = porTec[t] || { n: 0, $: 0 }; porTec[t].n++; porTec[t].$ += Number(o.costo || 0); });
+  const quePeriodo = { hoy: 'Hoy', '7d': 'En los últimos 7 días', mes: 'Este mes', anio: 'Este año' }[periodo];
   $('reporte').innerHTML = `
-    <div class="metricas">
-      <div class="metrica grande"><div class="num">${esc(fmtDinero(cobrado))}</div><div class="lbl">Cobrado en equipos entregados</div></div>
-      <div class="metrica"><div class="num">${entregados.length}</div><div class="lbl">Entregados</div></div>
-      <div class="metrica"><div class="num">${recibidos.length}</div><div class="lbl">Recibidos</div></div>
-      <div class="metrica"><div class="num">${esc(fmtDinero(promedio).replace('.00', ''))}</div><div class="lbl">Promedio por equipo</div></div>
-      <div class="metrica"><div class="num">${esc(fmtDinero(anticipos).replace('.00', ''))}</div><div class="lbl">Anticipos de equipos en taller</div></div>
+    <p class="frase">${quePeriodo} cobraste <b>${esc(fmtDinero(cobrado).replace('.00', ''))}</b> por ${entregados.length} equipo${entregados.length === 1 ? '' : 's'} entregado${entregados.length === 1 ? '' : 's'}.</p>
+    <div class="form-grupo info ancha">
+      <div class="campo"><span>Recibidos</span><span>${recibidos.length}</span></div>
+      <div class="campo"><span>Promedio por equipo</span><span>${esc(fmtDinero(promedio).replace('.00', ''))}</span></div>
+      <div class="campo"><span>Anticipos en taller</span><span>${esc(fmtDinero(anticipos).replace('.00', ''))}</span></div>
     </div>
     ${cubetas.length ? `<h3 class="seccion-tit">Cobrado por ${periodo === 'anio' ? 'mes' : 'día'}</h3>
-    <div class="barras">${cubetas.map((c, i) => `<div class="col" title="${esc(c.l)}: ${esc(fmtDinero(c.v))}"><div class="b ${c.v ? '' : 'cero'}" style="height:${c.v ? Math.max(4, c.v / max * 100) : 2}%"></div><small>${esc(etiq(c, i))}</small></div>`).join('')}</div>` : ''}
+    <div class="barras entra">${cubetas.map((c, i) => `<div class="col" title="${esc(c.l)}: ${esc(fmtDinero(c.v))}"><div class="b ${c.v ? '' : 'cero'}" style="height:${c.v ? Math.max(4, c.v / max * 100) : 2}%;animation-delay:${Math.min(i * 30, 300)}ms"></div><small>${esc(etiq(c, i))}</small></div>`).join('')}</div>` : ''}
     ${rk('Reparaciones más comunes', contar(recibidos, categoria))}
     ${rk('Marcas que más llegan', contar(recibidos, o => { const m = (o.equipo || '').trim().split(/\s+/)[0]; if (!m) return ''; const l = m.toLowerCase(); return l === 'iphone' ? 'iPhone' : l === 'ipad' ? 'iPad' : l[0].toUpperCase() + l.slice(1); }))}
     ${Object.keys(porTec).length ? `<h3 class="seccion-tit">Por técnico</h3><div class="form-grupo info">${Object.entries(porTec).sort((a, b) => b[1].$ - a[1].$).map(([t, x]) => `<div class="campo"><span>${esc(t)}</span><span>${x.n} equipo${x.n === 1 ? '' : 's'} · <b>${esc(fmtDinero(x.$))}</b></span></div>`).join('')}</div>` : ''}
-    ${!entregados.length && !recibidos.length ? `<div class="vacio"><div class="gr">📊</div>Todavía no hay movimientos en este periodo.</div>` : ''}`;
+    ${!entregados.length && !recibidos.length ? `<div class="vacio"><div class="gr">${icono('grafica', 26)}</div>Todavía no hay movimientos en este periodo.</div>` : ''}`;
 }
 
 
@@ -800,7 +801,7 @@ async function dibujarIcono(tam, recortar = true) {
   const c = document.createElement('canvas'); c.width = c.height = tam; const x = c.getContext('2d');
   let img = null;
   if (LOGO.url) img = await new Promise(ok => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = LOGO.url; });
-  x.fillStyle = img ? '#ffffff' : '#e4651a';
+  x.fillStyle = img ? '#ffffff' : '#bf520c';
   if (recortar) { const r = tam * 0.22; x.beginPath(); x.moveTo(r, 0); x.arcTo(tam, 0, tam, tam, r); x.arcTo(tam, tam, 0, tam, r); x.arcTo(0, tam, 0, 0, r); x.arcTo(0, 0, tam, 0, r); x.fill(); }
   else x.fillRect(0, 0, tam, tam);
   if (img) {
@@ -842,7 +843,7 @@ function ajustes() {
         <div style="height:120px;border-radius:12px;background:#fff;display:grid;place-items:center;padding:14px;box-shadow:inset 0 0 0 1px var(--sep)">
           ${LOGO.url ? `<img src="${esc(LOGO.url)}" alt="Logo actual" style="max-width:100%;max-height:100%;object-fit:contain">` : `<span style="color:#8e8e93;text-align:center">Sin logo todavía<br><small>Mientras, se usan las iniciales “${esc(inicialesNegocio())}”</small></span>`}
         </div>
-        <label class="btn sec press" style="margin-top:12px;position:relative">🖼️ ${LOGO.url ? 'Cambiar logo' : 'Subir logo'}<input type="file" accept="image/png,image/jpeg,image/webp" id="aj-logo" style="position:absolute;inset:0;opacity:0"></label>
+        <label class="btn sec press" style="margin-top:12px;position:relative">${icono('imagen')} ${LOGO.url ? 'Cambiar logo' : 'Subir logo'}<input type="file" accept="image/png,image/jpeg,image/webp" id="aj-logo" style="position:absolute;inset:0;opacity:0"></label>
         ${LOGO.url ? '<button class="btn rojo press" id="aj-quitar-logo" style="margin-top:8px">Quitar logo</button>' : ''}
       </div>
       <p class="ayuda">Aparece en el panel, en los tickets, en la página de tus clientes y en el ícono de su app. De preferencia PNG con fondo transparente.</p>
@@ -851,7 +852,7 @@ function ajustes() {
         <div style="aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:#232323;display:grid;place-items:center">
           ${url ? `<img id="aj-img" src="${esc(url)}?v=${Date.now()}" alt="Portada actual" style="width:100%;height:100%;object-fit:cover" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'Sin foto todavía',style:'color:#aaa'}))">` : '<span style="color:#aaa">Disponible al conectar Supabase</span>'}
         </div>
-        <label class="btn sec press" style="margin-top:12px;position:relative">📷 Elegir foto<input type="file" accept="image/*" id="aj-foto" style="position:absolute;inset:0;opacity:0"></label>
+        <label class="btn sec press" style="margin-top:12px;position:relative">${icono('camara')} Elegir foto<input type="file" accept="image/*" id="aj-foto" style="position:absolute;inset:0;opacity:0"></label>
       </div>
       <p class="ayuda">Es la foto grande que ven tus clientes al entrar a la página.</p>
       <h3 class="seccion-tit">App de los clientes</h3>
