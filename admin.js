@@ -113,11 +113,20 @@ function aviso(txt, deshacer) {
 }
 
 // ---------- sesión ----------
+let PERFIL = { rol: 'empleado', nombre: '' };
+const esAdmin = () => PERFIL.rol === 'admin';
+async function cargarPerfil() {
+  try { PERFIL = await Store.perfil(); } catch { PERFIL = { rol: 'empleado', nombre: '' }; }
+  if (PERFIL.activo === false) { await Store.salir(); location.reload(); return; }
+  document.body.dataset.rol = PERFIL.rol;
+  const t = document.querySelector('.tab[data-tab="reportes"]'); if (t) t.hidden = !esAdmin();
+  if (typeof cargarEquipo === 'function') cargarEquipo();
+}
 async function iniciar() {
   try {
     const s = await Store.sesion();
     $('vista-login').hidden = !!s; $('vista-app').hidden = !s;
-    if (s) { saludar(); cargar(); revisarIconos(); }
+    if (s) { await cargarPerfil(); saludar(); cargar(); if (esAdmin()) revisarIconos(); }
     else $('email').focus();
   } catch (e) { $('vista-login').hidden = false; $('error-login').textContent = e.message; }
 }
@@ -304,7 +313,7 @@ function detalle(id) {
 
       ${hist ? `<h3 class="seccion-tit">Historial</h3><div class="form-grupo"><ul class="historial">${hist}</ul></div>` : ''}
       <p class="error" id="d-error"></p>
-      <button class="btn rojo press" id="d-borrar" style="margin-top:16px">Eliminar orden</button>`,
+      ${esAdmin() ? '<button class="btn rojo press" id="d-borrar" style="margin-top:16px">Eliminar orden</button>' : ''}`,
   });
   $('d-wa').href = linkWhats(o);
   if ($('d-recordar')) {
@@ -340,7 +349,7 @@ function detalle(id) {
       reemplazar(n); hoja.cerrar(); aviso('Cambios guardados'); vibrar(10);
     } catch (e) { $('d-error').textContent = 'No se pudo guardar: ' + (e.message || e); $('d-guardar').disabled = false; }
   };
-  $('d-borrar').onclick = () => borrar(o);
+  if ($('d-borrar')) $('d-borrar').onclick = () => borrar(o);
 }
 
 function reemplazar(n) { ordenes = ordenes.map(x => x.id === n.id ? n : x); pintar(); }
@@ -472,7 +481,7 @@ $('btn-nueva').onclick = () => {
       b.append(im, q); cont.insertBefore(b, add); });
   };
   $('n-input-fotos').onchange = ev => { [...ev.target.files].forEach(f => fotosNuevas.push({ file: f, url: URL.createObjectURL(f) })); ev.target.value = ''; pintarFotos(); };
-  Store.usuario().then(u => { if ($('n-tecnico') && !$('n-tecnico').value && u !== 'Demo') $('n-tecnico').value = u; }).catch(() => {});
+  if ($('n-tecnico') && !$('n-tecnico').value && PERFIL.nombre && PERFIL.nombre !== 'Demo') $('n-tecnico').value = PERFIL.nombre;
   setTimeout(() => $('n-cliente') && $('n-cliente').focus(), 380);
   const guardar = async () => {
     const err = m => { $('n-error').textContent = m; vibrar([30, 40, 30]); };
