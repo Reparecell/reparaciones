@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¿Cómo va mi reparación?</title>
+<meta name="claude:search" content="Página para que el cliente de un taller de celulares consulte el estado de su reparación con su folio y los últimos dígitos de su celular, con barra de avance e historial.">
+<link rel="stylesheet" href="styles.css">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="app.js"></script>
+</head>
+<body>
+<div id="banner" class="banner" hidden></div>
+<main class="wrap">
+  <div class="marca">
+    <div class="logo">📱</div>
+    <h1 id="negocio"></h1>
+    <p class="sub">Consulta cómo va la reparación de tu equipo</p>
+  </div>
+
+  <section id="vista-form" class="card">
+    <form id="form">
+      <label for="folio">Folio de tu ticket</label>
+      <input id="folio" class="folio" autocomplete="off" autocapitalize="characters" placeholder="Ej. K7P3QX" maxlength="10" required>
+      <label for="tel">Últimos 4 dígitos de tu celular</label>
+      <input id="tel" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="Ej. 4821" required>
+      <div style="height:16px"></div>
+      <button class="btn btn-block" id="btn-consultar" type="submit">Consultar</button>
+      <p class="error" id="error"></p>
+    </form>
+    <p class="sub" style="text-align:center;margin-top:8px">También puedes escanear el código QR de tu ticket.</p>
+  </section>
+
+  <section id="vista-resultado" hidden></section>
+
+  <p id="contacto" class="sub" style="text-align:center;margin-top:24px"></p>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+$('negocio').textContent = CONFIG.NOMBRE_NEGOCIO;
+document.title = CONFIG.NOMBRE_NEGOCIO + ' · Mi reparación';
+if (Store.modo === 'demo') { $('banner').hidden = false; $('banner').textContent = 'Modo demostración: solo verás las órdenes creadas en este mismo navegador.'; }
+if (CONFIG.WHATSAPP_NEGOCIO) {
+  const a = document.createElement('a');
+  a.href = 'https://wa.me/' + telWhats(CONFIG.WHATSAPP_NEGOCIO);
+  a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Escríbenos por WhatsApp';
+  $('contacto').append('¿Dudas? ', a);
+}
+
+function mostrar(o) {
+  const e = estadoInfo(o.estado), nivel = NIVEL[o.estado] ?? 0;
+  const resta = (o.costo != null && o.costo !== '') ? Number(o.costo) - Number(o.anticipo || 0) : null;
+  const pasos = PASOS.map((p, i) => `<div class="paso ${i <= nivel ? 'hecho' : ''} ${i === 3 ? 'final' : ''}"><div class="barra"></div>${p}</div>`).join('');
+  const hist = (o.historial || []).slice().reverse().map(h => `<li><b>${esc(estadoInfo(h.estado).nombre)}</b><span>${esc(fmtFecha(h.fecha))}</span></li>`).join('');
+  $('vista-resultado').innerHTML = `
+    <div class="card ${o.estado === 'listo' ? 'listo-card' : ''}">
+      <p class="sub" style="text-align:center">${o.nombre ? 'Hola, ' + esc(o.nombre) + ' 👋' : ''}</p>
+      <div class="estado-grande">
+        <div class="icono">${e.icono}</div>
+        <h2>${esc(e.nombre)}</h2>
+        <p>${esc(e.desc)}</p>
+      </div>
+      <div class="pasos">${pasos}</div>
+      ${o.nota_cliente ? `<div class="nota"><b>Nota del técnico:</b>\n${esc(o.nota_cliente)}</div>` : ''}
+      <div class="datos">
+        <div class="dato"><span>Equipo</span><span>${esc(o.equipo)}</span></div>
+        <div class="dato"><span>Folio</span><span class="folio">${esc(o.folio)}</span></div>
+        <div class="dato"><span>Recibido</span><span>${esc(fmtFecha(o.creado))}</span></div>
+        ${o.costo != null && o.costo !== '' ? `<div class="dato"><span>Costo</span><span>${esc(fmtDinero(o.costo))}</span></div>` : ''}
+        ${Number(o.anticipo) ? `<div class="dato"><span>Anticipo</span><span>${esc(fmtDinero(o.anticipo))}</span></div>` : ''}
+        ${resta != null && Number(o.anticipo) ? `<div class="dato"><span>Por pagar</span><span>${esc(fmtDinero(resta))}</span></div>` : ''}
+      </div>
+      ${hist ? `<h3 style="margin-top:20px;font-size:1rem">Historial</h3><ul class="historial">${hist}</ul>` : ''}
+      <p class="sub" style="margin-top:14px;font-size:.82rem">Última actualización: ${esc(fmtFecha(o.actualizado))}</p>
+      <div class="botones"><button class="btn-ghost" id="btn-otro">Consultar otro equipo</button></div>
+    </div>`;
+  $('vista-form').hidden = true; $('vista-resultado').hidden = false;
+  $('btn-otro').onclick = () => { history.replaceState(null, '', location.pathname); $('vista-resultado').hidden = true; $('vista-form').hidden = false; };
+}
+
+async function consultar(folio, tel, token) {
+  $('error').textContent = ''; $('btn-consultar').disabled = true; $('btn-consultar').textContent = 'Buscando…';
+  try {
+    const o = await Store.consultar(folio, tel, token);
+    if (o) mostrar(o);
+    else $('error').textContent = 'No encontramos una reparación con esos datos. Revisa el folio de tu ticket y los últimos 4 dígitos del celular que dejaste.';
+  } catch (err) { $('error').textContent = err.message || 'Hubo un problema. Intenta de nuevo.'; }
+  finally { $('btn-consultar').disabled = false; $('btn-consultar').textContent = 'Consultar'; }
+}
+
+$('form').onsubmit = ev => { ev.preventDefault(); consultar($('folio').value, $('tel').value, ''); };
+$('folio').oninput = () => { $('folio').value = $('folio').value.toUpperCase(); };
+
+const p = new URLSearchParams(location.search);
+if (p.get('f')) { $('folio').value = p.get('f').toUpperCase(); if (p.get('t')) consultar(p.get('f'), '', p.get('t')); }
+</script>
+</body>
+</html>

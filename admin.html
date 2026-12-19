@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Panel del taller</title>
+<meta name="claude:search" content="Panel para un taller de reparación de celulares. Registra equipos, genera un folio y ticket con código QR, cambia el estado de la reparación y avisa al cliente por WhatsApp.">
+<link rel="stylesheet" href="styles.css">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="app.js"></script>
+</head>
+<body>
+<div id="banner" class="banner" hidden>Modo demostración: los datos se guardan solo en este navegador. Conecta Supabase en config.js para usarlo de verdad.</div>
+
+<!-- Login -->
+<main id="vista-login" class="wrap" hidden>
+  <div class="marca"><div class="logo">🔧</div><h1 class="negocio"></h1><p class="sub">Panel del taller</p></div>
+  <form id="form-login" class="card">
+    <label for="email">Correo</label><input id="email" type="email" autocomplete="username" required>
+    <label for="pass">Contraseña</label><input id="pass" type="password" autocomplete="current-password" required>
+    <div style="height:16px"></div>
+    <button class="btn btn-block" type="submit">Entrar</button>
+    <p class="error" id="error-login"></p>
+  </form>
+</main>
+
+<!-- Panel -->
+<main id="vista-app" class="wrap wrap-ancho" hidden>
+  <header class="top">
+    <div><h1 class="negocio"></h1><p class="sub">Panel del taller</p></div>
+    <div class="acciones">
+      <a class="btn-ghost" href="index.html" target="_blank">Página del cliente ↗</a>
+      <button class="btn-ghost" id="btn-salir">Salir</button>
+    </div>
+  </header>
+  <div class="toolbar">
+    <input id="buscar" type="search" placeholder="Buscar por folio, nombre, teléfono o equipo">
+    <button class="btn" id="btn-nueva">+ Registrar equipo</button>
+  </div>
+  <div class="chips" id="filtros"></div>
+  <p class="error" id="error-lista"></p>
+  <div class="lista" id="lista"><div class="vacio">Cargando…</div></div>
+</main>
+
+<!-- Nueva orden -->
+<dialog id="dlg-nueva">
+  <form class="dlg" id="form-nueva">
+    <div class="dlg-head"><h2>Registrar equipo</h2><button type="button" class="cerrar" data-cerrar>×</button></div>
+    <label for="n-cliente">Nombre del cliente</label><input id="n-cliente" required autocomplete="off">
+    <label for="n-tel">Celular del cliente (10 dígitos)</label><input id="n-tel" inputmode="tel" required autocomplete="off">
+    <label for="n-equipo">Equipo (marca y modelo)</label><input id="n-equipo" placeholder="Ej. iPhone 11 negro" required autocomplete="off">
+    <label for="n-falla">Falla que reporta</label><textarea id="n-falla" placeholder="Ej. Pantalla estrellada, no da touch"></textarea>
+    <label for="n-acc">Accesorios que deja</label><input id="n-acc" placeholder="Ej. Funda, sin chip" autocomplete="off">
+    <div class="fila">
+      <div><label for="n-costo">Costo estimado</label><input id="n-costo" type="number" min="0" step="1" inputmode="decimal"></div>
+      <div><label for="n-anticipo">Anticipo</label><input id="n-anticipo" type="number" min="0" step="1" inputmode="decimal"></div>
+    </div>
+    <p class="error" id="error-nueva"></p>
+    <div class="botones"><button type="button" class="btn-ghost" data-cerrar>Cancelar</button><button class="btn" type="submit" id="btn-guardar-nueva">Guardar y ver ticket</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-detalle"><div class="dlg" id="detalle"></div></dialog>
+<dialog id="dlg-ticket"><div class="dlg" id="ticket-wrap"></div></dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+document.querySelectorAll('.negocio').forEach(el => el.textContent = CONFIG.NOMBRE_NEGOCIO);
+document.querySelectorAll('[data-cerrar]').forEach(b => b.onclick = () => b.closest('dialog').close());
+if (Store.modo === 'demo') $('banner').hidden = false;
+
+let ordenes = [], filtro = 'activos', texto = '';
+
+// ---------- Sesión ----------
+async function iniciar() {
+  try {
+    const s = await Store.sesion();
+    if (s) { $('vista-app').hidden = false; $('vista-login').hidden = true; cargar(); }
+    else { $('vista-login').hidden = false; $('vista-app').hidden = true; }
+  } catch (e) { $('vista-login').hidden = false; $('error-login').textContent = e.message; }
+}
+$('form-login').onsubmit = async ev => {
+  ev.preventDefault(); $('error-login').textContent = '';
+  try { await Store.entrar($('email').value.trim(), $('pass').value); $('pass').value = ''; iniciar(); }
+  catch (e) { $('error-login').textContent = e.message; }
+};
+$('btn-salir').onclick = async () => { await Store.salir(); if (Store.modo === 'demo') return; location.reload(); };
+if (Store.modo === 'demo') $('btn-salir').hidden = true;
+
+// ---------- Lista ----------
+async function cargar() {
+  $('error-lista').textContent = '';
+  try { ordenes = await Store.listar(); pintar(); }
+  catch (e) { $('error-lista').textContent = 'No se pudo cargar la lista: ' + (e.message || e); $('lista').innerHTML = ''; }
+}
+
+function pintarFiltros() {
+  const cuenta = id => ordenes.filter(o => o.estado === id).length;
+  const ops = [['activos', 'Pendientes', ordenes.filter(o => o.estado !== 'entregado').length], ['todos', 'Todos', ordenes.length],
+    ...ESTADOS.map(e => [e.id, e.nombre.replace('¡', '').replace('!', ''), cuenta(e.id)])];
+  $('filtros').innerHTML = ops.map(([id, n, c]) => `<button class="chip ${filtro === id ? 'activo' : ''}" data-f="${id}">${esc(n)} · ${c}</button>`).join('');
+  $('filtros').querySelectorAll('.chip').forEach(b => b.onclick = () => { filtro = b.dataset.f; pintar(); });
+}
+
+function pintar() {
+  pintarFiltros();
+  const t = texto.toLowerCase();
+  const visibles = ordenes.filter(o =>
+    (filtro === 'todos' || (filtro === 'activos' ? o.estado !== 'entregado' : o.estado === filtro)) &&
+    (!t || [o.folio, o.cliente, o.telefono, o.equipo].some(v => String(v || '').toLowerCase().includes(t))));
+  if (!ordenes.length) {
+    $('lista').innerHTML = `<div class="card vacio">Todavía no hay equipos registrados.<br><br><button class="btn" id="btn-primera">+ Registrar el primero</button>${Store.modo === 'demo' ? ' <button class="btn-ghost" id="btn-ejemplos">Cargar ejemplos</button>' : ''}</div>`;
+    $('btn-primera').onclick = abrirNueva;
+    if ($('btn-ejemplos')) $('btn-ejemplos').onclick = cargarEjemplos;
+    return;
+  }
+  if (!visibles.length) { $('lista').innerHTML = '<div class="vacio">No hay equipos con ese filtro.</div>'; return; }
+  $('lista').innerHTML = visibles.map(o => {
+    const e = estadoInfo(o.estado);
+    return `<button class="card orden" data-id="${esc(o.id)}">
+      <span class="ico">${e.icono}</span>
+      <span><div class="t">${esc(o.equipo)}</div><div class="s">${esc(o.cliente)} · <span class="folio">${esc(o.folio)}</span> · ${esc(fmtFecha(o.creado))}</div></span>
+      <span class="badge ${esc(o.estado)}">${esc(e.nombre)}</span></button>`;
+  }).join('');
+  $('lista').querySelectorAll('.orden').forEach(b => b.onclick = () => abrirDetalle(b.dataset.id));
+}
+$('buscar').oninput = ev => { texto = ev.target.value.trim(); pintar(); };
+
+// ---------- Nueva orden ----------
+function abrirNueva() { $('form-nueva').reset(); $('error-nueva').textContent = ''; $('dlg-nueva').showModal(); $('n-cliente').focus(); }
+$('btn-nueva').onclick = abrirNueva;
+const num = v => v === '' ? null : Number(v);
+$('form-nueva').onsubmit = async ev => {
+  ev.preventDefault();
+  const tel = soloDigitos($('n-tel').value);
+  if (tel.length < 10) { $('error-nueva').textContent = 'Escribe el celular completo (10 dígitos).'; return; }
+  const btn = $('btn-guardar-nueva'); btn.disabled = true;
+  try {
+    const o = await Store.crear({
+      cliente: $('n-cliente').value.trim(), telefono: tel, equipo: $('n-equipo').value.trim(),
+      falla: $('n-falla').value.trim(), accesorios: $('n-acc').value.trim(),
+      costo: num($('n-costo').value), anticipo: num($('n-anticipo').value),
+    });
+    $('dlg-nueva').close(); ordenes.unshift(o); pintar(); abrirTicket(o);
+  } catch (e) { $('error-nueva').textContent = 'No se pudo guardar: ' + (e.message || e); }
+  finally { btn.disabled = false; }
+};
+
+// ---------- Detalle ----------
+function abrirDetalle(id) {
+  const o = ordenes.find(x => x.id === id); if (!o) return;
+  const resta = o.costo != null ? Number(o.costo) - Number(o.anticipo || 0) : null;
+  $('detalle').innerHTML = `
+    <div class="dlg-head"><div><h2>${esc(o.equipo)}</h2><p class="sub">Folio <span class="folio">${esc(o.folio)}</span> · ${esc(fmtFecha(o.creado))}</p></div><button class="cerrar" data-x>×</button></div>
+    <div class="datos" style="margin-top:8px">
+      <div class="dato"><span>Cliente</span><span>${esc(o.cliente)}</span></div>
+      <div class="dato"><span>Celular</span><span><a href="tel:${esc(o.telefono)}">${esc(o.telefono)}</a></span></div>
+      ${o.falla ? `<div class="dato"><span>Falla</span><span>${esc(o.falla)}</span></div>` : ''}
+      ${o.accesorios ? `<div class="dato"><span>Accesorios</span><span>${esc(o.accesorios)}</span></div>` : ''}
+    </div>
+    <label>¿Cómo va?</label>
+    <div class="estados-grid">${ESTADOS.map(e => `<button class="estado-btn ${o.estado === e.id ? 'activo' : ''}" data-e="${e.id}">${e.icono} ${esc(e.nombre)}</button>`).join('')}</div>
+    <label for="d-nota">Nota para el cliente (la verá en su consulta)</label>
+    <textarea id="d-nota" placeholder="Ej. Se cambió el centro de carga. Tiene 30 días de garantía.">${esc(o.nota_cliente || '')}</textarea>
+    <div class="fila">
+      <div><label for="d-costo">Costo</label><input id="d-costo" type="number" min="0" inputmode="decimal" value="${o.costo ?? ''}"></div>
+      <div><label for="d-anticipo">Anticipo</label><input id="d-anticipo" type="number" min="0" inputmode="decimal" value="${o.anticipo ?? ''}"></div>
+    </div>
+    ${resta != null && Number(o.anticipo) ? `<p class="sub">Por pagar: <b>${esc(fmtDinero(resta))}</b></p>` : ''}
+    <p class="error" id="error-detalle"></p>
+    <div class="botones">
+      <button class="btn" id="d-guardar">Guardar cambios</button>
+      <button class="btn-ghost" id="d-ticket">Ticket / QR</button>
+      <a class="btn btn-wa" id="d-wa" target="_blank" rel="noopener">Avisar por WhatsApp</a>
+    </div>
+    <div class="botones"><button class="btn-mal" id="d-borrar">Eliminar orden</button></div>`;
+  const d = $('detalle');
+  d.querySelector('[data-x]').onclick = () => $('dlg-detalle').close();
+  $('d-wa').href = linkWhats(o);
+  d.querySelectorAll('.estado-btn').forEach(b => b.onclick = () => guardar(o.id, { estado: b.dataset.e }));
+  $('d-guardar').onclick = () => guardar(o.id, { nota_cliente: $('d-nota').value.trim(), costo: num($('d-costo').value), anticipo: num($('d-anticipo').value) }, true);
+  $('d-ticket').onclick = () => { $('dlg-detalle').close(); abrirTicket(o); };
+  $('d-borrar').onclick = async () => {
+    const b = $('d-borrar');
+    if (!b.dataset.seguro) { b.dataset.seguro = '1'; b.textContent = '¿Seguro? Toca otra vez para eliminar'; return; }
+    try { await Store.eliminar(o.id); ordenes = ordenes.filter(x => x.id !== o.id); $('dlg-detalle').close(); pintar(); }
+    catch (e) { $('error-detalle').textContent = e.message; }
+  };
+  if (!$('dlg-detalle').open) $('dlg-detalle').showModal();
+}
+
+async function guardar(id, cambios, cerrar) {
+  try {
+    const nuevo = await Store.actualizar(id, cambios);
+    ordenes = ordenes.map(x => x.id === id ? nuevo : x); pintar();
+    if (cerrar) $('dlg-detalle').close(); else abrirDetalle(id);
+  } catch (e) { const el = $('error-detalle'); if (el) el.textContent = 'No se pudo guardar: ' + (e.message || e); }
+}
+
+function linkWhats(o) {
+  const nombre = (o.cliente || '').split(/\s+/)[0];
+  const url = urlConsulta(o);
+  const msg = o.estado === 'listo'
+    ? `Hola ${nombre}, tu ${o.equipo} ya está listo para recoger en ${CONFIG.NOMBRE_NEGOCIO}. Folio: ${o.folio}. ${url}`
+    : `Hola ${nombre}, aquí puedes ver cómo va la reparación de tu ${o.equipo} (folio ${o.folio}): ${url}`;
+  return `https://wa.me/${telWhats(o.telefono)}?text=${encodeURIComponent(msg)}`;
+}
+
+// ---------- Ticket con QR ----------
+function abrirTicket(o) {
+  const url = urlConsulta(o);
+  const qr = qrSVG(url);
+  const corto = new URL('index.html', url).host + new URL('index.html', url).pathname;
+  $('ticket-wrap').innerHTML = `
+    <div class="dlg-head"><h2>Ticket</h2><button class="cerrar" data-x>×</button></div>
+    <div class="ticket" id="ticket">
+      <h2>${esc(CONFIG.NOMBRE_NEGOCIO)}</h2>
+      ${CONFIG.DIRECCION ? `<div class="peq">${esc(CONFIG.DIRECCION)}</div>` : ''}
+      <div class="peq" style="margin-top:10px">FOLIO</div>
+      <div class="folio folio-big">${esc(o.folio)}</div>
+      <div class="qr">${qr || '<p class="peq">(No se pudo generar el QR, usa el folio)</p>'}</div>
+      <p class="peq"><b>Escanea el código</b> para ver cómo va tu reparación.</p>
+      <p class="peq">O entra a <b>${esc(corto)}</b> con tu folio y los últimos 4 dígitos de tu celular.</p>
+      <div class="det">
+        <div><span>Cliente</span><span>${esc(o.cliente)}</span></div>
+        <div><span>Equipo</span><span>${esc(o.equipo)}</span></div>
+        ${o.falla ? `<div><span>Falla</span><span>${esc(o.falla)}</span></div>` : ''}
+        ${o.accesorios ? `<div><span>Accesorios</span><span>${esc(o.accesorios)}</span></div>` : ''}
+        ${o.costo != null ? `<div><span>Costo estimado</span><span>${esc(fmtDinero(o.costo))}</span></div>` : ''}
+        ${Number(o.anticipo) ? `<div><span>Anticipo</span><span>${esc(fmtDinero(o.anticipo))}</span></div>` : ''}
+        <div><span>Fecha</span><span>${esc(fmtFecha(o.creado))}</span></div>
+      </div>
+    </div>
+    <div class="botones">
+      <button class="btn" id="t-imprimir">🖨️ Imprimir</button>
+      <a class="btn btn-wa" id="t-wa" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+    </div>
+    <div class="botones"><button class="btn-ghost" id="t-copiar">Copiar link de consulta</button></div>`;
+  $('ticket-wrap').querySelector('[data-x]').onclick = () => $('dlg-ticket').close();
+  $('t-wa').href = linkWhats(o);
+  $('t-imprimir').onclick = () => window.print();
+  $('t-copiar').onclick = async () => { try { await navigator.clipboard.writeText(url); $('t-copiar').textContent = '¡Copiado!'; } catch { $('t-copiar').textContent = url; } };
+  $('dlg-ticket').showModal();
+}
+
+// ---------- Ejemplos (solo demo) ----------
+async function cargarEjemplos() {
+  const ej = [
+    { cliente: 'Juan Pérez', telefono: '2221234567', equipo: 'iPhone 11 negro', falla: 'Pantalla estrellada', costo: 1800, anticipo: 500 },
+    { cliente: 'María López', telefono: '2229876543', equipo: 'Samsung A54', falla: 'No carga', costo: 650, anticipo: 0 },
+    { cliente: 'Luis Hernández', telefono: '2225551234', equipo: 'Motorola G84', falla: 'Batería se descarga rápido', costo: 900, anticipo: 300 },
+  ];
+  const estados = ['reparando', 'listo', 'recibido'];
+  for (let i = 0; i < ej.length; i++) { const o = await Store.crear(ej[i]); if (estados[i] !== 'recibido') await Store.actualizar(o.id, { estado: estados[i] }); }
+  cargar();
+}
+
+iniciar();
+</script>
+</body>
+</html>
