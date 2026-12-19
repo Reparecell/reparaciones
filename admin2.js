@@ -113,7 +113,7 @@ function editarModelo(m, volver) {
       ${m.imagen ? '<button class="btn rojo press" id="m-quitar-foto" style="margin-top:8px">Usar el dibujo</button>' : ''}</div>
       <p class="ayuda">Si subes una foto, se usa en lugar del dibujo. Mejor con fondo blanco o transparente.</p>
       <p class="error" id="m-error"></p>
-      ${nuevo ? '' : '<button class="btn rojo press" id="m-borrar" style="margin-top:8px">Eliminar del catálogo</button>'}`,
+      ${nuevo || !esAdmin() ? '' : '<button class="btn rojo press" id="m-borrar" style="margin-top:8px">Eliminar del catálogo</button>'}`,
   });
   vista();
   $('m-volver').onclick = () => volver();
@@ -290,9 +290,12 @@ function cambiarTab(t) {
 }
 
 // lista de técnicos para autocompletar
+let EQUIPO = [];
+async function cargarEquipo() { try { EQUIPO = await Store.personalLista(); } catch { EQUIPO = []; } pintarTecnicos(); return EQUIPO; }
+setTimeout(cargarEquipo, 800);
 function pintarTecnicos() {
   let dl = $('lista-tecnicos'); if (!dl) { dl = document.createElement('datalist'); dl.id = 'lista-tecnicos'; document.body.append(dl); }
-  const ts = [...new Set(ordenes.map(o => (o.tecnico || '').trim()).filter(Boolean))];
+  const ts = [...new Set([...EQUIPO.filter(p => p.activo).map(p => p.nombre || p.usuario), ...ordenes.map(o => (o.tecnico || '').trim())].filter(Boolean))];
   dl.innerHTML = ts.map(t => `<option value="${esc(t)}">`).join('');
 }
 
@@ -517,7 +520,22 @@ async function logoPNG(file, max = 600) {
     return await new Promise(ok => c.toBlob(ok, 'image/png'));
   } finally { URL.revokeObjectURL(url); }
 }
+function filaAjuste(id, ic, t1, t2) { return `<button class="fila" id="${id}" style="grid-template-columns:28px minmax(0,1fr) auto"><span style="color:var(--marca-txt)">${icono(ic, 22)}</span><span><div class="t1">${t1}</div>${t2 ? `<div class="t2">${t2}</div>` : ''}</span><span style="color:var(--txt3)">${icono('flecha', 16)}</span></button>`; }
+function ajustesEmpleado() {
+  hoja.abrir({
+    titulo: 'Ajustes',
+    html: `<h3 class="seccion-tit" style="margin-top:6px">Mi cuenta</h3>
+      <div class="form-grupo info"><div class="campo"><span>Nombre</span><span>${esc(PERFIL.nombre || PERFIL.usuario || '')}</span></div><div class="campo"><span>Usuario</span><span>${esc(PERFIL.usuario || '')}</span></div><div class="campo"><span>Puesto</span><span>Empleado</span></div></div>
+      <h3 class="seccion-tit">Equipos</h3>
+      <div class="grupo">${filaAjuste('aj-catalogo', 'celular', 'Catálogo de modelos', `${MODELOS.length} modelos · agregar y editar`)}</div>
+      <p class="ayuda">El logo, los colores, la portada, los reportes y los empleados solo los cambia el administrador.</p>
+      <button class="btn rojo press" id="aj-salir" style="margin-top:12px">Cerrar sesión</button>`,
+  });
+  $('aj-catalogo').onclick = catalogo;
+  $('aj-salir').onclick = async () => { await Store.salir(); location.reload(); };
+}
 function ajustes() {
+  if (!esAdmin()) return ajustesEmpleado();
   borrador = { ...TEMA.actual };
   const url = Store.urlPublica('portada.jpg');
   hoja.abrir({
@@ -535,6 +553,8 @@ function ajustes() {
         ${LOGO.url ? '<button class="btn rojo press" id="aj-quitar-logo" style="margin-top:8px">Quitar logo</button>' : ''}
       </div>
       <p class="ayuda">Aparece en el panel, en los tickets, en la página de tus clientes y en el ícono de su app. De preferencia PNG con fondo transparente.</p>
+      <h3 class="seccion-tit">Equipo de trabajo</h3>
+      <div class="grupo">${filaAjuste('aj-empleados', 'persona', 'Empleados', 'Agregar, quitar acceso o cambiar contraseña')}</div>
       <h3 class="seccion-tit">Equipos</h3>
       <div class="grupo"><button class="fila" id="aj-catalogo" style="grid-template-columns:28px minmax(0,1fr) auto"><span style="color:var(--marca-txt)">${icono('celular', 22)}</span><span><div class="t1">Catálogo de modelos</div><div class="t2">${MODELOS.length} modelos · marcas, imágenes y colores</div></span><span style="color:var(--txt3)">${icono('flecha', 16)}</span></button></div>
       <h3 class="seccion-tit">Foto de portada</h3>
@@ -575,10 +595,83 @@ function ajustes() {
     catch (e) { $('aj-error').textContent = 'No se pudo quitar: ' + (e.message || e); }
   };
   $('aj-catalogo').onclick = catalogo;
+  $('aj-empleados').onclick = empleados;
   $('aj-iconos').onclick = async () => { try { await generarIconos(); aviso('Ícono actualizado'); } catch (e) { $('aj-error').textContent = 'No se pudo generar el ícono: ' + (e.message || e); } };
   if ($('aj-salir')) $('aj-salir').onclick = async () => { await Store.salir(); location.reload(); };
 }
 
+
+// ---------- empleados (solo administrador) ----------
+const inicial = t => (String(t || '?').trim()[0] || '?').toUpperCase();
+async function empleados() {
+  hoja.abrir({ titulo: 'Empleados', izquierda: 'Listo', html: '<p class="ayuda" style="margin-top:12px">Cargando…</p>' });
+  await cargarEquipo();
+  const filas = EQUIPO.map(p => `<button class="fila persona ${p.activo ? '' : 'inactivo'}" data-email="${esc(p.email)}"><span class="av">${esc(inicial(p.nombre || p.usuario))}</span><span><div class="t1">${esc(p.nombre || p.usuario || p.email)}</div><div class="t2">${esc(p.usuario || p.email)}${p.activo ? '' : ' · sin acceso'}</div></span><span class="etiqueta-rol">${p.rol === 'admin' ? 'Admin' : 'Empleado'}</span></button>`).join('');
+  hoja.abrir({
+    titulo: 'Empleados', izquierda: 'Listo',
+    derecha: `<button class="nav-btn" id="e-nuevo" aria-label="Agregar empleado">${icono('mas', 22)}</button>`,
+    html: `<div class="grupo" style="margin-top:8px">${filas}</div>
+      <p class="ayuda">Cada empleado entra al panel con su propio usuario y contraseña. Pueden registrar equipos, cambiar estados, mandar presupuestos y usar el inventario. Los reportes, el logo, los colores, la portada, eliminar órdenes y los empleados quedan solo para el administrador.</p>
+      <button class="btn press" id="e-nuevo2" style="margin-top:8px">${icono('mas', 18)} Agregar empleado</button>`,
+  });
+  $('e-nuevo').onclick = $('e-nuevo2').onclick = () => editarEmpleado(null);
+  $('sheet-cuerpo').querySelectorAll('[data-email]').forEach(f => f.onclick = () => editarEmpleado(EQUIPO.find(p => p.email === f.dataset.email)));
+}
+function editarEmpleado(p) {
+  const nuevo = !p, yo = p && p.email && PERFIL.email && p.email.toLowerCase() === String(PERFIL.email).toLowerCase();
+  hoja.abrir({
+    titulo: nuevo ? 'Nuevo empleado' : (p.nombre || p.usuario),
+    derecha: nuevo ? `<button class="nav-btn" id="e-guardar" style="font-weight:600">Crear</button>` : '',
+    html: `<button class="nav-btn" id="e-volver" style="padding:0;min-height:36px">${icono('flecha', 16).replace('m9 18 6-6-6-6', 'm15 18-6-6 6-6')} Empleados</button>
+      ${nuevo ? `<div class="form-grupo">
+        <div class="campo"><label for="e-nombre">Nombre</label><input id="e-nombre" placeholder="Luis Martínez" autocomplete="off" autocapitalize="words"></div>
+        <div class="campo"><label for="e-usuario">Usuario</label><input id="e-usuario" placeholder="LuisM" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+        <div class="campo"><label for="e-pass">Contraseña</label><input id="e-pass" type="password" placeholder="Mínimo 8 caracteres" autocomplete="new-password"></div>
+      </div>
+      <h3 class="seccion-tit">Puesto</h3>
+      <div class="seg-ctrl" id="e-rol" role="radiogroup"><button type="button" class="activo" data-rol="empleado">Empleado</button><button type="button" data-rol="admin">Administrador</button></div>
+      <p class="ayuda">Con su usuario y contraseña entra en esta misma página del panel. Dáselos en persona.</p>` : `
+      <div class="form-grupo info">
+        <div class="campo"><span>Usuario</span><span>${esc(p.usuario || p.email)}</span></div>
+        <div class="campo"><span>Puesto</span><span>${p.rol === 'admin' ? 'Administrador' : 'Empleado'}</span></div>
+        <div class="campo"><span>Acceso</span><span>${p.activo ? 'Activo' : 'Sin acceso'}</span></div>
+      </div>
+      <h3 class="seccion-tit">Cambiar contraseña</h3>
+      <div class="form-grupo"><div class="campo"><label for="e-pass">Nueva</label><input id="e-pass" type="password" placeholder="Mínimo 8 caracteres" autocomplete="new-password"></div></div>
+      <button class="btn sec press" id="e-cambiar">Guardar contraseña</button>
+      ${yo ? '<p class="ayuda">Esta es tu cuenta. No puedes quitarte el acceso a ti mismo.</p>' : `
+      ${true ? `<button class="btn sec press" id="e-rolbtn" style="margin-top:16px">${p.rol === 'admin' ? 'Cambiar a empleado' : 'Hacer administrador'}</button>` : ''}
+      <button class="btn ${p.activo ? 'rojo' : ''} press" id="e-acceso" style="margin-top:8px">${p.activo ? 'Quitar acceso' : 'Devolver acceso'}</button>
+      <p class="ayuda">${p.activo ? 'Al quitarle el acceso ya no puede entrar al panel. Sus órdenes y su historial se quedan igual.' : 'Podrá volver a entrar con su usuario y su última contraseña.'}</p>`}`}
+      <p class="error" id="e-error"></p>`,
+  });
+  $('e-volver').onclick = empleados;
+  const err = t => { $('e-error').textContent = t; vibrar([30, 40, 30]); };
+  const hacer = async (btn, cuerpo, ok) => {
+    $('e-error').textContent = ''; btn.disabled = true;
+    try { await Store.empleados(cuerpo); aviso(ok); vibrar(10); await empleados(); }
+    catch (e) { btn.disabled = false; err(e.message || String(e)); }
+  };
+  if (nuevo) {
+    let rol = 'empleado';
+    $('e-rol').querySelectorAll('[data-rol]').forEach(b => b.onclick = () => { rol = b.dataset.rol; $('e-rol').querySelectorAll('[data-rol]').forEach(x => x.classList.toggle('activo', x === b)); });
+    $('e-nombre').focus();
+    $('e-guardar').onclick = () => {
+      const nombre = $('e-nombre').value.trim(), usuario = $('e-usuario').value.trim(), clave = $('e-pass').value;
+      if (!nombre) return err('Escribe el nombre.');
+      if (!/^[A-Za-z0-9._-]{3,30}$/.test(usuario)) return err('El usuario debe tener de 3 a 30 letras o números, sin espacios ni acentos.');
+      if (clave.length < 8) return err('La contraseña debe tener mínimo 8 caracteres.');
+      hacer($('e-guardar'), { accion: 'crear', nombre, usuario, clave, rol }, `${nombre} ya puede entrar`);
+    };
+  } else {
+    $('e-cambiar').onclick = () => { const clave = $('e-pass').value; if (clave.length < 8) return err('La contraseña debe tener mínimo 8 caracteres.'); hacer($('e-cambiar'), { accion: 'clave', email: p.email, clave }, 'Contraseña cambiada'); };
+    if ($('e-acceso')) $('e-acceso').onclick = () => {
+      const b = $('e-acceso'); if (p.activo && !b.dataset.seguro) { b.dataset.seguro = 1; b.textContent = '¿Seguro? Toca otra vez'; return; }
+      hacer(b, { accion: 'acceso', email: p.email, activo: !p.activo }, p.activo ? 'Acceso quitado' : 'Acceso devuelto');
+    };
+    if ($('e-rolbtn')) $('e-rolbtn').onclick = () => hacer($('e-rolbtn'), { accion: 'rol', email: p.email, rol: p.rol === 'admin' ? 'empleado' : 'admin' }, 'Puesto cambiado');
+  }
+}
 
 // ---------- ejemplos (solo demo) ----------
 async function cargarEjemplos() {
