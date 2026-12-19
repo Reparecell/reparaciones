@@ -56,7 +56,7 @@ const Store = (() => {
   return {
     modo,
     async sesion() { revisar(); if (!sb) return { demo: true }; const { data } = await sb.auth.getSession(); return data.session; },
-    async entrar(email, password) { revisar(); const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw new Error('Correo o contraseña incorrectos'); },
+    async entrar(email, password) { revisar(); email = String(email || '').trim(); if (!email.includes('@')) email = email.toLowerCase() + '@reparecell.app'; const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw new Error('Correo o contraseña incorrectos'); },
     async salir() { if (sb) await sb.auth.signOut(); },
 
     async listar() {
