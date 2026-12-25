@@ -6,11 +6,11 @@
 <meta name="robots" content="noindex">
 <title>Panel del taller</title>
 <meta name="claude:search" content="Panel para un taller de reparación de celulares. Registra equipos, genera un folio y ticket con código QR, cambia el estado de la reparación y avisa al cliente por WhatsApp.">
-<link rel="stylesheet" href="admin.css?v=20261219h">
-<script src="config.js?v=20261219h"></script>
+<link rel="stylesheet" href="admin.css?v=20261225a">
+<script src="config.js?v=20261225a"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-<script src="app.js?v=20261219h"></script>
+<script src="app.js?v=20261225a"></script>
 </head>
 <body>
 <div id="banner" class="banner" hidden>Modo demostración: los datos se guardan solo en este navegador.</div>
@@ -69,6 +69,14 @@
     <section id="lista-inv"><div class="esqueleto" aria-label="Cargando"><div><i class="c"></i><i></i></div><div><i class="c"></i><i></i></div></div></section>
    </section>
 
+   <section id="tab-ventas" hidden>
+    <h1 class="titulo-grande" style="margin-top:10px">Ventas</h1>
+    <p class="subtitulo" id="ventas-sub">Accesorios del mostrador</p>
+    <div class="seg-ctrl" id="seg-ventas" style="grid-template-columns:repeat(3,1fr)"></div>
+    <p class="error" id="error-ventas"></p>
+    <section id="cont-ventas"><div class="esqueleto" aria-label="Cargando"><div><i class="c"></i><i></i></div><div><i class="c"></i><i></i></div></div></section>
+   </section>
+
    <section id="tab-reportes" hidden>
     <h1 class="titulo-grande" style="margin-top:10px">Reportes</h1>
     <p class="subtitulo">Lo que se ha cobrado y reparado</p>
@@ -77,11 +85,13 @@
    </section>
   </main>
 
+  <div class="barra-carrito" id="barra-carrito" hidden></div>
   <button class="fab press" id="btn-nueva"><span id="fab-ic"></span><span id="fab-txt">Registrar equipo</span></button>
 
   <nav class="tabbar" aria-label="Secciones">
     <button class="tab activo press" data-tab="ordenes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>Órdenes</button>
     <button class="tab press" data-tab="inventario"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></svg>Inventario</button>
+    <button class="tab press" data-tab="ventas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>Ventas</button>
     <button class="tab press" data-tab="reportes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/></svg>Reportes</button>
     <button class="tab press" data-tab="ajustes" id="tab-ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>Ajustes</button>
   </nav>
@@ -103,7 +113,8 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-txt"></span><button id="toast-btn" hidden>Deshacer</button></div>
 
-<script src="admin.js?v=20261219h"></script>
-<script src="admin2.js?v=20261219h"></script>
+<script src="admin.js?v=20261225a"></script>
+<script src="admin3.js?v=20261225a"></script>
+<script src="admin2.js?v=20261225a"></script>
 </body>
 </html>
