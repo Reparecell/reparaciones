@@ -133,7 +133,8 @@ async function iniciar() {
 function saludar() {
   const h = new Date().getHours();
   const f = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
-  $('saludo').textContent = (h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches') + ' · ' + f;
+  const n = (typeof PERFIL !== 'undefined' && PERFIL.nombre && PERFIL.nombre !== 'Demo') ? ', ' + PERFIL.nombre.split(' ')[0] : '';
+  $('saludo').textContent = (h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches') + n + ' · ' + f;
 }
 $('form-login').onsubmit = async ev => {
   ev.preventDefault(); $('error-login').textContent = ''; $('btn-entrar').disabled = true;
@@ -197,10 +198,11 @@ function fila(o) {
   const d = dias(o), tarde = o.estado !== 'entregado' && o.estado !== 'listo' && d > 7;
   const dl = diasListo(o), olvidado = dl >= DIAS_OLVIDADO;
   const pr = o.estado !== 'entregado' && PRES[o.presupuesto_estado];
-  return `<button class="fila" data-id="${esc(o.id)}">
-    <span class="avatar" style="background:${COLOR[o.estado]}">${esc(iniciales(o.cliente))}</span>
-    <span style="min-width:0"><div class="t1">${esc(o.equipo)}</div><div class="t2">${esc(o.cliente)} · <span class="folio">${esc(o.folio)}</span></div></span>
-    <span class="der">${pill(o.estado)}${pr ? `<span class="pill" style="color:${pr[1]};background:color-mix(in srgb, ${pr[1]} 14%, transparent)">${pr[0]}</span>` : ''}<span class="dias ${tarde || olvidado ? 'tarde' : ''}">${o.estado === 'listo' && dl ? esc('Listo hace ' + textoDias(dl).toLowerCase().replace('ayer', '1 día')) : esc(textoDias(d))}</span></span>
+  const m = typeof modeloDe === 'function' ? modeloDe(o) : null;
+  return `<button class="fila orden" data-id="${esc(o.id)}">
+    <span class="miniatura" style="--c:${COLOR[o.estado]}">${imagenModelo(m || { forma: /mac|laptop|lenovo|hp |dell|asus|acer|compu/i.test(o.equipo || '') ? 'laptop' : 'generico', color: '#3a3a3c' }, 17)}<i></i></span>
+    <span style="min-width:0"><div class="t1">${esc(o.equipo)}</div><div class="t2">${esc(o.cliente)} · <span class="folio">${esc(o.folio)}</span></div>${pr ? `<div class="t3" style="color:${pr[1]}">${pr[0]}</div>` : ''}</span>
+    <span class="der">${pill(o.estado)}<span class="dias ${tarde || olvidado ? 'tarde' : ''}">${o.estado === 'listo' && dl ? esc('Listo hace ' + textoDias(dl).toLowerCase().replace('ayer', '1 día')) : esc(textoDias(d))}</span></span>
   </button>`;
 }
 
