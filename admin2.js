@@ -280,12 +280,14 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => b.dataset.tab =
 function cambiarTab(t) {
   tab = t;
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('activo', b.dataset.tab === t));
-  ['ordenes', 'inventario', 'reportes'].forEach(k => $('tab-' + k).hidden = k !== t);
-  $('btn-nueva').hidden = t === 'reportes';
+  ['ordenes', 'inventario', 'ventas', 'reportes'].forEach(k => $('tab-' + k).hidden = k !== t);
+  $('btn-nueva').hidden = t === 'reportes' || t === 'ventas';
   $('fab-txt').textContent = t === 'inventario' ? 'Agregar refacción' : 'Registrar equipo';
   scrollTo(0, 0);
   if (t === 'inventario') cargarInventario();
   if (t === 'reportes') pintarReporte();
+  if (t === 'ventas') cargarVentas();
+  if (typeof pintarCarrito === 'function') pintarCarrito();
   vibrar(5);
 }
 
@@ -413,7 +415,19 @@ function pintarReporte() {
     ${rk('Reparaciones más comunes', contar(recibidos, categoria))}
     ${rk('Marcas que más llegan', contar(recibidos, o => { const m = (o.equipo || '').trim().split(/\s+/)[0]; if (!m) return ''; const l = m.toLowerCase(); return l === 'iphone' ? 'iPhone' : l === 'ipad' ? 'iPad' : l[0].toUpperCase() + l.slice(1); }))}
     ${Object.keys(porTec).length ? `<h3 class="seccion-tit">Por técnico</h3><div class="form-grupo info">${Object.entries(porTec).sort((a, b) => b[1].$ - a[1].$).map(([t, x]) => `<div class="campo"><span>${esc(t)}</span><span>${x.n} equipo${x.n === 1 ? '' : 's'} · <b>${esc(fmtDinero(x.$))}</b></span></div>`).join('')}</div>` : ''}
-    ${!entregados.length && !recibidos.length ? `<div class="vacio"><div class="gr">${icono('grafica', 26)}</div>Todavía no hay movimientos en este periodo.</div>` : ''}`;
+    ${!entregados.length && !recibidos.length ? `<p class="ayuda" style="margin-top:12px">Todavía no hay reparaciones en este periodo.</p>` : ''}
+    <div id="rep-ventas"></div>`;
+  const per = periodo;
+  if (typeof resumenVentas === 'function') resumenVentas(ini).then(r => {
+    const c = $('rep-ventas'); if (!c || per !== periodo || !r || !r.n) return;
+    c.innerHTML = `<h3 class="seccion-tit">Venta de accesorios</h3>
+      <div class="form-grupo info ancha">
+        <div class="campo"><span>Vendido</span><span><b>${esc(fmtDinero(r.total).replace('.00', ''))}</b></span></div>
+        <div class="campo"><span>Ventas</span><span>${r.n}</span></div>
+        ${r.ganancia != null ? `<div class="campo"><span>Ganancia aprox.</span><span>${esc(fmtDinero(r.ganancia).replace('.00', ''))}</span></div>` : ''}
+      </div>
+      ${rk('Lo que más se vende', r.top)}`;
+  });
 }
 
 
