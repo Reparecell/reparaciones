@@ -2,6 +2,9 @@
 
 // Íconos de trazo (basados en Lucide, licencia ISC). Un solo grosor y estilo en toda la app.
 const ICONOS = {
+  bolsa: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
+  carrito: '<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/>',
+  lista: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/>',
   persona: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
   buscar: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
@@ -259,6 +262,66 @@ const Store = (() => {
       if (sb) { const { error } = await sb.from('refacciones').delete().eq('id', id); if (error) throw error; return; }
       const l = (await this.refacciones()).filter(x => x.id !== id);
       try { localStorage.setItem('refacciones_demo_v1', JSON.stringify(l)); } catch { }
+    },
+
+    // ---------- ventas de accesorios ----------
+    _demo(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || '[]'); localStorage.setItem(k, JSON.stringify(v)); } catch { return []; } },
+    async productos() {
+      revisar();
+      if (sb) { const { data, error } = await sb.from('productos').select('*').order('nombre'); if (error) throw error; return data || []; }
+      return this._demo('productos_demo_v1');
+    },
+    async guardarProducto(r) {
+      revisar();
+      if (sb) {
+        const q = r.id ? sb.from('productos').update(r).eq('id', r.id) : sb.from('productos').insert(r);
+        const { data, error } = await q.select().single(); if (error) throw error; return data;
+      }
+      let l = this._demo('productos_demo_v1');
+      if (r.id) l = l.map(x => x.id === r.id ? { ...x, ...r } : x);
+      else { r = { activo: true, ...r, id: nuevoToken(), creado: new Date().toISOString() }; l.push(r); }
+      this._demo('productos_demo_v1', l); return l.find(x => x.id === r.id);
+    },
+    async borrarProducto(id) {
+      revisar();
+      if (sb) { const { error } = await sb.from('productos').delete().eq('id', id); if (error) throw error; return; }
+      this._demo('productos_demo_v1', this._demo('productos_demo_v1').filter(x => x.id !== id));
+    },
+    async ventas(desde) {
+      revisar();
+      if (sb) { const { data, error } = await sb.from('ventas').select('*').gte('creado', desde.toISOString()).order('creado', { ascending: false }).limit(2000); if (error) throw error; return data || []; }
+      return this._demo('ventas_demo_v1').filter(v => new Date(v.creado) >= desde).sort((a, b) => b.creado.localeCompare(a.creado));
+    },
+    async registrarVenta(items, metodo) {
+      revisar();
+      if (sb) { const { data, error } = await sb.rpc('registrar_venta', { p_items: items, p_metodo: metodo }); if (error) throw error; return data; }
+      const prods = this._demo('productos_demo_v1'); let total = 0, costo = 0;
+      const its = items.map(it => { const p = prods.find(x => x.id === it.producto_id); if (p) p.stock = Math.max(0, p.stock - it.cant); total += it.cant * it.precio; costo += it.cant * ((p && p.costo) || 0); return { ...it, nombre: p ? p.nombre : it.nombre, costo: p ? p.costo : null }; });
+      this._demo('productos_demo_v1', prods);
+      const v = { id: nuevoToken(), creado: new Date().toISOString(), vendedor: 'Demo', metodo, total, costo_total: costo, items: its, cancelada: false };
+      this._demo('ventas_demo_v1', [v, ...this._demo('ventas_demo_v1')]); return v;
+    },
+    async cancelarVenta(id) {
+      revisar();
+      if (sb) { const { data, error } = await sb.rpc('cancelar_venta', { p_id: id }); if (error) throw error; return data; }
+      const vs = this._demo('ventas_demo_v1'), v = vs.find(x => x.id === id); if (!v || v.cancelada) return v;
+      const prods = this._demo('productos_demo_v1'); v.items.forEach(it => { const p = prods.find(x => x.id === it.producto_id); if (p) p.stock += it.cant; });
+      v.cancelada = true; v.cancelada_por = 'Demo'; this._demo('productos_demo_v1', prods); this._demo('ventas_demo_v1', vs); return v;
+    },
+    async porComprar() {
+      revisar();
+      if (sb) { const { data, error } = await sb.from('por_comprar').select('*').order('creado'); if (error) throw error; return data || []; }
+      return this._demo('porcomprar_demo_v1');
+    },
+    async anotarCompra(r) {
+      revisar();
+      if (sb) { const { data, error } = await sb.from('por_comprar').insert(r).select().single(); if (error) throw error; return data; }
+      const n = { ...r, id: nuevoToken(), creado: new Date().toISOString() }; this._demo('porcomprar_demo_v1', [...this._demo('porcomprar_demo_v1'), n]); return n;
+    },
+    async quitarCompra(id) {
+      revisar();
+      if (sb) { const { error } = await sb.from('por_comprar').delete().eq('id', id); if (error) throw error; return; }
+      this._demo('porcomprar_demo_v1', this._demo('porcomprar_demo_v1').filter(x => x.id !== id));
     },
 
     // Consulta pública: folio + últimos 4 del celular, o el código secreto del QR
