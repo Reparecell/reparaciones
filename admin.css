@@ -395,3 +395,34 @@ input[type=number] { -moz-appearance: textfield; }
 .persona.inactivo .t1 { color: var(--txt3); }
 .etiqueta-rol { font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--bg3, rgba(120,120,128,.16)); color: var(--txt2, inherit); }
 #e-rol { grid-template-columns: 1fr 1fr; }
+
+/* Ventas */
+.prod-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; margin-top: 12px; }
+@media (min-width: 560px) { .prod-grid { grid-template-columns: repeat(3, minmax(0,1fr)); } }
+.prod-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 96px; padding: 12px 12px 10px; text-align: left; border: 0; border-radius: var(--radio, 14px); background: var(--tarjeta, #fff); color: inherit; font: inherit; box-shadow: inset 0 0 0 1px var(--sep); transition: box-shadow .16s cubic-bezier(.23,1,.32,1); }
+.prod-card.sel { box-shadow: inset 0 0 0 2px var(--acento-btn, var(--marca)); }
+.prod-card.agotado { opacity: .55; }
+.prod-nom { font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-right: 22px; }
+.prod-precio { font-size: 17px; font-weight: 700; margin-top: auto; font-variant-numeric: tabular-nums; }
+.prod-stock { font-size: 12px; color: var(--txt2); }
+.prod-stock.bajo { color: var(--naranja, #c25e00); font-weight: 600; }
+.prod-n { position: absolute; top: 8px; right: 8px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; display: grid; place-items: center; font-size: 13px; font-weight: 700; color: #fff; background: var(--acento-btn, var(--marca)); }
+.barra-carrito { position: fixed; left: 16px; right: 16px; bottom: max(84px, calc(env(safe-area-inset-bottom) + 76px)); z-index: 30; max-width: 560px; margin: 0 auto; }
+.barra-carrito button { width: 100%; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; min-height: 56px; padding: 0 18px; border: 0; border-radius: 18px; background: var(--acento-btn, var(--marca)); color: #fff; font: inherit; font-size: 17px; font-weight: 600; box-shadow: 0 10px 30px rgba(0,0,0,.22); text-align: left; }
+.carrito-ic { position: relative; display: inline-flex; }
+.carrito-ic b { position: absolute; top: -8px; right: -10px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #fff; color: var(--acento-btn, var(--marca)); font-size: 11px; display: grid; place-items: center; }
+.carrito-total { font-variant-numeric: tabular-nums; }
+#tab-ventas { padding-bottom: 90px; }
+.fila.venta { grid-template-columns: minmax(0,1fr) auto; }
+.fila.venta .t1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fila.venta.cancelada .t1, .fila.venta.cancelada .monto { text-decoration: line-through; color: var(--txt3); }
+.monto { font-weight: 600; font-variant-numeric: tabular-nums; }
+.linea-venta { grid-template-columns: minmax(0,1fr) auto; }
+.precio-edit { display: inline-flex; align-items: center; gap: 2px; }
+.precio-edit input { width: 80px; border: 0; background: transparent; font: inherit; color: inherit; padding: 2px 0; text-decoration: underline dotted; }
+.total-venta { display: flex; justify-content: space-between; align-items: baseline; margin: 14px 4px 4px; font-size: 17px; }
+.total-venta b { font-size: 28px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.fila.compra { grid-template-columns: minmax(0,1fr) auto; }
+.btn-chico { border: 0; border-radius: 999px; padding: 8px 14px; min-height: 36px; font: inherit; font-size: 14px; font-weight: 600; background: var(--bg3, rgba(120,120,128,.16)); color: var(--marca-txt, var(--marca)); white-space: nowrap; }
+.btn-chico:disabled { opacity: .5; }
+.fila.inactivo .t1 { color: var(--txt3); }
