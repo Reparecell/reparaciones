@@ -6,11 +6,11 @@
 <meta name="robots" content="noindex">
 <title>Panel del taller</title>
 <meta name="claude:search" content="Panel para un taller de reparación de celulares. Registra equipos, genera un folio y ticket con código QR, cambia el estado de la reparación y avisa al cliente por WhatsApp.">
-<link rel="stylesheet" href="admin.css?v=20261225a">
-<script src="config.js?v=20261225a"></script>
+<link rel="stylesheet" href="admin.css?v=20261225b">
+<script src="config.js?v=20261225b"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-<script src="app.js?v=20261225a"></script>
+<script src="app.js?v=20261225b"></script>
 </head>
 <body>
 <div id="banner" class="banner" hidden>Modo demostración: los datos se guardan solo en este navegador.</div>
@@ -42,9 +42,13 @@
 
   <main class="contenido">
    <section id="tab-ordenes">
-    <div class="logo-cab" data-logo></div>
-    <h1 class="titulo-grande negocio" style="margin-top:6px"></h1>
-    <p class="subtitulo" id="saludo"></p>
+    <div class="hero-panel">
+      <div class="hero-top">
+        <div style="min-width:0"><p class="hero-saludo" id="saludo"></p><h1 class="hero-titulo negocio"></h1></div>
+        <div class="logo-cab" data-logo></div>
+      </div>
+      <section class="resumen" id="resumen"></section>
+    </div>
 
     <div class="buscar">
       <svg class="lupa" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -52,7 +56,6 @@
       <button class="limpiar" id="limpiar" aria-label="Borrar búsqueda" hidden>✕</button>
     </div>
 
-    <section class="resumen" id="resumen"></section>
     <nav class="segmentos" id="segmentos"></nav>
     <p class="error" id="error-lista"></p>
     <section id="lista"><div class="esqueleto" aria-label="Cargando"><div><i class="c"></i><i></i></div><div><i class="c"></i><i></i></div><div><i class="c"></i><i></i></div></div></section>
@@ -113,8 +116,8 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toast-txt"></span><button id="toast-btn" hidden>Deshacer</button></div>
 
-<script src="admin.js?v=20261225a"></script>
-<script src="admin3.js?v=20261225a"></script>
-<script src="admin2.js?v=20261225a"></script>
+<script src="admin.js?v=20261225b"></script>
+<script src="admin3.js?v=20261225b"></script>
+<script src="admin2.js?v=20261225b"></script>
 </body>
 </html>

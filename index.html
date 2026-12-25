@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>¿Cómo va mi reparación?</title>
 <meta name="claude:search" content="Página para que el cliente de un taller de celulares consulte el estado de su reparación con su folio y los últimos dígitos de su celular, con anillo de avance, línea de tiempo e historial.">
-<link rel="stylesheet" href="admin.css?v=20261225a">
+<link rel="stylesheet" href="admin.css?v=20261225b">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icono.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="https://atwzxrvosajstmohjvsf.supabase.co/storage/v1/object/public/publico/icon-180.png">
@@ -13,9 +13,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Repara Cell">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<script src="config.js?v=20261225a"></script>
+<script src="config.js?v=20261225b"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="app.js?v=20261225a"></script>
+<script src="app.js?v=20261225b"></script>
 <style>
   .cli { max-width: 520px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 28px) 16px calc(env(safe-area-inset-bottom) + 40px); }
   .marca { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; }
@@ -23,7 +23,13 @@
   .marca small { display: block; color: var(--txt2); font-size: 13px; }
   .portada { position: relative; border-radius: var(--r-lg); overflow: hidden; margin-bottom: 24px; aspect-ratio: 4 / 3; background: #222; }
   .portada img { width: 100%; height: 100%; object-fit: cover; object-position: 60% 40%; display: block; position: relative; z-index: 0; }
-  .portada .respaldo { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(120% 90% at 30% 20%, #3a3a3a, #161616); }
+  .portada .respaldo { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden;
+    background: radial-gradient(70% 60% at 85% 10%, rgba(255,255,255,.30), transparent 60%), radial-gradient(60% 70% at 0% 100%, rgba(0,0,0,.35), transparent 70%),
+      linear-gradient(150deg, color-mix(in srgb, var(--marca-vivo) 90%, white), var(--marca) 55%, color-mix(in srgb, var(--marca) 65%, black)); }
+  .portada .respaldo::before, .portada .respaldo::after { content: ""; position: absolute; border-radius: 50%; border: 30px solid rgba(255,255,255,.08); }
+  .portada .respaldo::before { width: 260px; height: 260px; right: -90px; top: -100px; }
+  .portada .respaldo::after { width: 180px; height: 180px; left: -70px; bottom: 30px; border-width: 22px; }
+  .portada .equipos-deco { position: absolute; right: 6%; top: 16%; display: flex; gap: 10px; align-items: flex-end; transform: rotate(-8deg); opacity: .95; z-index: 1; filter: drop-shadow(0 12px 18px rgba(0,0,0,.3)); }
   .portada .respaldo .logo-portada { position: relative; z-index: 2; max-width: 70%; text-align: center; color: #fff; font-size: 34px; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; margin-bottom: 40px; }
   .portada .respaldo .logo-portada.con-logo { background: #fff; border-radius: 22px; padding: 18px 22px; width: 60%; height: 42%; }
   .avisos { background: var(--bg2); border-radius: var(--r); padding: 16px; margin-top: 16px; display: grid; gap: 12px; }
@@ -61,12 +67,23 @@
   .recientes .grupo .fila { grid-template-columns: 40px minmax(0,1fr) auto; }
 
   /* Resultado */
-  .estado { border-radius: var(--r-lg); padding: 20px; background: color-mix(in srgb, var(--c) 12%, var(--bg2)); }
+  .estado { position: relative; overflow: hidden; border-radius: var(--r-lg); padding: 20px; background: linear-gradient(160deg, color-mix(in srgb, var(--c) 20%, var(--bg2)) 0%, color-mix(in srgb, var(--c) 6%, var(--bg2)) 70%); box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 18px 40px -22px color-mix(in srgb, var(--c) 70%, transparent); isolation: isolate; }
+  .estado::after { content: ""; position: absolute; right: -60px; top: -60px; width: 200px; height: 200px; border-radius: 50%; border: 28px solid color-mix(in srgb, var(--c) 10%, transparent); z-index: -1; }
+  .estado .ic { box-shadow: 0 8px 18px -8px var(--c); }
+  .estado .eq-foto { filter: drop-shadow(0 10px 14px rgba(0,0,0,.22)); transform: rotate(6deg); }
+  .estado .eq-foto img, .estado .eq-foto svg { width: 40px !important; height: 80px !important; }
+  body { background: radial-gradient(120% 50% at 100% -10%, color-mix(in srgb, var(--marca-vivo) 10%, transparent), transparent 60%), var(--bg); background-attachment: fixed; }
+  .marca .logo-chico, .marca > span:first-child { box-shadow: 0 8px 18px -8px var(--marca-sombra); }
+  .campo-grande, .avisos, .garantia-caja, .grupo, .servicios span { box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 6px 18px -10px rgba(0,0,0,.12); }
+  @media (prefers-color-scheme: dark) { :root:not([data-tema="claro"]) :is(.campo-grande, .avisos, .garantia-caja, .grupo, .servicios span) { box-shadow: inset 0 1px 0 rgba(255,255,255,.05); } }
+  .hero h1 { font-size: 36px; letter-spacing: -.032em; }
+  .portada .respaldo .logo-portada:not(.con-logo) { position: absolute; left: 20px; top: 20px; max-width: 52%; margin: 0; text-align: left; font-size: 30px; text-shadow: 0 2px 12px rgba(0,0,0,.18); }
+  .portada .respaldo .logo-portada.con-logo { position: absolute; left: 20px; top: 20px; width: 42%; height: 30%; margin: 0; }
   .estado .cab { display: flex; align-items: center; gap: 12px; }
   .estado .ic { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; flex: none; }
   .estado .hola { color: var(--txt2); font-size: 15px; margin: 0; flex: 1; }
   .estado .eq-foto { margin: -6px 0 -40px; flex: none; }
-  .estado .eq-foto img { width: 34px; height: 68px; object-fit: contain; }
+  .estado .eq-foto img { object-fit: contain; }
   .estado h2 { font-size: 30px; line-height: 1.1; letter-spacing: -.022em; margin: 16px 0 6px; text-wrap: balance; }
   .estado p.desc { color: var(--txt2); margin: 0; font-size: 17px; max-width: 34ch; }
   .pista4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 20px; }
@@ -128,7 +145,7 @@
   <!-- ===== Consulta ===== -->
   <section id="vista-form">
     <div class="portada">
-      <div class="respaldo"><div class="logo-portada negocio" data-logo></div></div>
+      <div class="respaldo"><div class="equipos-deco" id="equipos-deco" aria-hidden="true"></div><div class="logo-portada negocio" data-logo></div></div>
       <img id="portada-img" alt="Nuestro taller" hidden>
       <div class="txt"><b>Reparación profesional</b><span>Celulares y computadoras</span></div>
     </div>
@@ -184,6 +201,8 @@ $('servicios').innerHTML = [['celular', 'Cambio de pantalla'], ['enchufe', 'Cent
 {
   const img = $('portada-img'), u = Store.urlPublica('portada.jpg');
   if (u) { img.onload = () => { img.hidden = false; }; img.onerror = () => img.remove(); img.src = u + '?v=' + Math.floor(Date.now() / 3e5); }
+  const deco = $('equipos-deco');
+  if (deco && typeof dispositivoSVG === 'function') deco.innerHTML = [{ forma: 'samsung-a', color: '#9fc3e6' }, { forma: 'iphone-pro', color: '#3b3b3d' }, { forma: 'iphone-16', color: '#f2c6d0' }].map((m, i) => `<span style="transform:translateY(${i === 1 ? -14 : 0}px)">${dispositivoSVG(m, i === 1 ? 46 : 38)}</span>`).join('');
 }
 
 // ---------- instalar como app ----------
@@ -308,7 +327,7 @@ async function ponerFotoEquipo(o) {
     const e = (o.equipo || '').toLowerCase();
     const nom = m => (m.marca === 'Apple' || m.marca === 'Computadora' || m.modelo.toLowerCase().startsWith(m.marca.toLowerCase())) ? m.modelo : m.marca + ' ' + m.modelo;
     const m = _modelos.filter(x => e.startsWith(nom(x).toLowerCase())).sort((a, b) => nom(b).length - nom(a).length)[0];
-    const el = $('eq-foto'); if (m && el) el.innerHTML = imagenModelo(m, 34);
+    const el = $('eq-foto'); if (m && el) el.innerHTML = imagenModelo(m, 40);
   } catch { }
 }
 
