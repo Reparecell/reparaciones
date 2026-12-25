@@ -426,3 +426,72 @@ input[type=number] { -moz-appearance: textfield; }
 .btn-chico { border: 0; border-radius: 999px; padding: 8px 14px; min-height: 36px; font: inherit; font-size: 14px; font-weight: 600; background: var(--bg3, rgba(120,120,128,.16)); color: var(--marca-txt, var(--marca)); white-space: nowrap; }
 .btn-chico:disabled { opacity: .5; }
 .fila.inactivo .t1 { color: var(--txt3); }
+
+/* ===================== Pulido visual 2026-12 ===================== */
+/* Fondo con un toque de color de la marca */
+body { background:
+  radial-gradient(120% 60% at 100% -10%, color-mix(in srgb, var(--marca-vivo) 9%, transparent), transparent 60%),
+  var(--bg); background-attachment: fixed; }
+/* Profundidad suave en los bloques (modo "planos", el de fábrica) */
+:root:not([data-bloques="borde"]):not([data-bloques="sombra"]) :is(.grupo, .form-grupo, .tile, .accion, .est, .metrica, .barras, .prod-card, .olvidados) {
+  box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 6px 20px -8px rgba(0,0,0,.10);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-tema="claro"]):not([data-bloques="borde"]):not([data-bloques="sombra"]) :is(.grupo, .form-grupo, .tile, .accion, .est, .metrica, .barras, .prod-card, .olvidados) { box-shadow: inset 0 1px 0 rgba(255,255,255,.05); } }
+:root[data-tema="oscuro"]:not([data-bloques="borde"]):not([data-bloques="sombra"]) :is(.grupo, .form-grupo, .tile, .accion, .est, .metrica, .barras, .prod-card, .olvidados) { box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }
+
+/* Títulos de sección más claros */
+.seccion-tit { font-size: 13px; font-weight: 700; letter-spacing: .02em; color: var(--txt2); margin: 22px 6px 8px; }
+.titulo-grande { letter-spacing: -.028em; }
+
+/* Encabezado del panel: tarjeta con el color de la marca */
+.hero-panel { position: relative; margin: 8px 0 16px; padding: 18px 16px 16px; border-radius: calc(var(--r) * 1.7); color: #fff; overflow: hidden; isolation: isolate;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--marca-vivo) 92%, white) 0%, var(--marca) 55%, color-mix(in srgb, var(--marca) 70%, black) 100%);
+  box-shadow: 0 18px 40px -18px var(--marca-sombra), 0 2px 6px -2px rgba(0,0,0,.18); }
+.hero-panel::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(60% 80% at 100% 0%, rgba(255,255,255,.28), transparent 60%), radial-gradient(50% 60% at 0% 100%, rgba(0,0,0,.18), transparent 70%); }
+.hero-panel::after { content: ""; position: absolute; right: -40px; top: -50px; width: 190px; height: 190px; border-radius: 50%; border: 26px solid rgba(255,255,255,.07); z-index: -1; pointer-events: none; }
+.hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.hero-saludo { margin: 0 0 4px; font-size: 14px; font-weight: 500; color: rgba(255,255,255,.82); }
+.hero-titulo { margin: 0; font-size: 28px; line-height: 1.08; font-weight: 800; letter-spacing: -.03em; text-wrap: balance; }
+.hero-panel .logo-cab { flex: none; width: 64px; height: 64px; margin: 0; padding: 8px; border-radius: 16px; background: #fff; box-shadow: 0 6px 16px rgba(0,0,0,.18); }
+.hero-panel .logo-cab img { object-position: center; }
+.hero-panel .resumen { margin: 0; gap: 8px; }
+.hero-panel .tile { background: rgba(255,255,255,.14); color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.16) !important; min-height: 84px; padding: 12px; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: background .2s var(--ease-out), transform 160ms var(--ease-out); }
+.hero-panel .tile .ic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: #fff; color: var(--c); }
+.hero-panel .tile .ic .icono { width: 18px; height: 18px; }
+.hero-panel .tile .num { font-size: 26px; margin-top: 4px; }
+.hero-panel .tile .lbl { color: rgba(255,255,255,.85); }
+.hero-panel .tile.activo { outline: 0; background: #fff; color: #111; box-shadow: 0 6px 18px rgba(0,0,0,.18) !important; }
+.hero-panel .tile.activo .lbl { color: #555; }
+.hero-panel .tile.activo .ic { background: color-mix(in srgb, var(--c) 14%, white); }
+@media (hover: hover) and (pointer: fine) { .hero-panel .tile:hover:not(.activo) { background: rgba(255,255,255,.22); } }
+.hero-panel + .buscar { margin-top: 0; }
+
+/* Filas de órdenes con la imagen del equipo */
+.fila.orden { grid-template-columns: 46px minmax(0,1fr) auto; padding: 12px 14px; }
+.fila.orden + .fila::before, .fila + .fila.orden::before { left: 72px; }
+.miniatura { position: relative; width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center; overflow: visible;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 16%, var(--bg2)), color-mix(in srgb, var(--c) 6%, var(--bg2))); }
+.miniatura svg, .miniatura img { width: 17px !important; height: 34px !important; filter: drop-shadow(0 2px 3px rgba(0,0,0,.18)); }
+.miniatura i { position: absolute; right: -2px; bottom: -2px; width: 13px; height: 13px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2.5px var(--bg2); }
+.fila .t3 { font-size: 13px; font-weight: 600; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fila.orden .der { gap: 6px; }
+.pill { letter-spacing: .01em; }
+
+/* Filtros tipo cápsula con más aire */
+.segmentos { padding-bottom: 4px; }
+.seg { box-shadow: none; }
+.seg.activo { box-shadow: 0 6px 14px -6px rgba(0,0,0,.35); }
+
+/* Botón flotante y barra de pestañas */
+.fab { box-shadow: 0 14px 30px -10px var(--marca-sombra), 0 4px 10px rgba(0,0,0,.14); }
+.tab.activo svg { filter: drop-shadow(0 4px 8px var(--marca-sombra)); }
+
+/* Aviso de equipos sin recoger */
+.olvidados { background: linear-gradient(135deg, color-mix(in srgb, var(--naranja) 16%, var(--bg2)), color-mix(in srgb, var(--naranja) 7%, var(--bg2))); }
+
+/* Hoja de detalle */
+.cabecera .avatar { box-shadow: 0 8px 18px -8px rgba(0,0,0,.4); }
+.est.activo { box-shadow: 0 8px 18px -10px var(--c, var(--marca)), inset 0 0 0 2px var(--c, var(--marca)) !important; }
+
+@media (prefers-reduced-transparency: reduce) { .hero-panel .tile { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(255,255,255,.2); } }
